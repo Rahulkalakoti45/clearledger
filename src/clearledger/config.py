@@ -1,0 +1,50 @@
+"""Runtime configuration, read from the environment (see .env.example)."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+
+from clearledger.memory.base import MemoryStore, NullMemory
+
+
+@dataclass(frozen=True)
+class Settings:
+    memory_backend: str  # hindsight | local | none
+    hindsight_url: str
+    hindsight_api_key: str | None
+    bank_id: str
+    groq_api_key: str | None
+    groq_model: str
+    groq_base_url: str
+    seed: int
+
+    @classmethod
+    def from_env(cls) -> Settings:
+        return cls(
+            memory_backend=os.getenv("CLEARLEDGER_MEMORY", "hindsight"),
+            hindsight_url=os.getenv("HINDSIGHT_URL", "http://localhost:8888"),
+            hindsight_api_key=os.getenv("HINDSIGHT_API_KEY") or None,
+            bank_id=os.getenv("CLEARLEDGER_BANK", "clearledger-ap"),
+            groq_api_key=os.getenv("GROQ_API_KEY") or None,
+            groq_model=os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"),
+            groq_base_url=os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1"),
+            seed=int(os.getenv("CLEARLEDGER_SEED", "7")),
+        )
+
+
+def build_memory(settings: Settings, backend: str | None = None) -> MemoryStore:
+    backend = backend or settings.memory_backend
+    if backend == "hindsight":
+        from clearledger.memory.hindsight_store import HindsightMemory
+
+        return HindsightMemory.connect(
+            settings.hindsight_url, settings.hindsight_api_key, settings.bank_id
+        )
+    if backend == "local":
+        from clearledger.memory.local_store import LocalMemory
+
+        return LocalMemory()
+    if backend == "none":
+        return NullMemory()
+    raise ValueError(f"unknown memory backend {backend!r} (use hindsight, local or none)")

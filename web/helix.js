@@ -29,10 +29,20 @@
     }, opts);
     const ctx = canvas.getContext("2d");
     const dpr = Math.min(devicePixelRatio || 1, 2);
-    const palette = {
-      teal: sprite("94,234,212"), green: sprite("52,211,153"), mint: sprite("190,250,225"),
-      amber: sprite("251,191,36"), white: sprite("240,255,250"),
+    // Glowing particles on dark (added together); deeper, solid ones on light (drawn over).
+    const palettes = {
+      dark: {
+        teal: sprite("94,234,212"), green: sprite("52,211,153"), mint: sprite("190,250,225"),
+        amber: sprite("251,191,36"), white: sprite("240,255,250"), line: "94,234,212", lineA: 0.07,
+        blend: "lighter", alpha: 1,
+      },
+      light: {
+        teal: sprite("13,148,136"), green: sprite("5,150,105"), mint: sprite("45,212,191"),
+        amber: sprite("217,119,6"), white: sprite("15,118,110"), line: "13,148,136", lineA: 0.16,
+        blend: "source-over", alpha: 0.62,
+      },
     };
+    let palette = palettes.dark;
     let W = 0, H = 0, R = 0, len = 0, t0 = performance.now();
     let mx = 0, my = 0, tx = 0, ty = 0;
 
@@ -44,16 +54,16 @@
         // strand cloud
         pts.push({ u: Math.random(), s: Math.random() < 0.5 ? 0 : 1, jr: gauss() * 0.09, jy: gauss() * 0.012,
           jz: gauss() * 0.09, size: 0.5 + Math.random() * 1.3,
-          img: Math.random() < 0.035 ? palette.amber : Math.random() < 0.5 ? palette.teal : palette.green });
+          img: Math.random() < 0.035 ? "amber" : Math.random() < 0.5 ? "teal" : "green" });
       } else if (kind < 0.9) {
         // rungs: particles between the strands
         const u = Math.floor(Math.random() * 46) / 46;
         pts.push({ u, rung: Math.random(), jr: gauss() * 0.02, jy: gauss() * 0.004, jz: gauss() * 0.02,
-          size: 0.35 + Math.random() * 0.7, img: palette.mint });
+          size: 0.35 + Math.random() * 0.7, img: "mint" });
       } else {
         // halo dust
         pts.push({ u: Math.random(), halo: true, a: Math.random() * TAU, rr: 1.4 + Math.random() * 1.8,
-          size: 0.3 + Math.random() * 0.8, img: Math.random() < 0.5 ? palette.teal : palette.mint });
+          size: 0.3 + Math.random() * 0.8, img: Math.random() < 0.5 ? "teal" : "mint" });
       }
     }
     const pulses = Array.from({ length: 7 }, (_, i) => ({ u: i / 7, s: i % 2, v: 0.035 + Math.random() * 0.04 }));
@@ -96,7 +106,8 @@
       mx += (tx - mx) * 0.04; my += (ty - my) * 0.04;
       const rotY = t * 0.22 + mx, tilt = 0.32 + my, phase = 0;
       ctx.clearRect(0, 0, W, H);
-      ctx.globalCompositeOperation = "lighter";
+      palette = document.documentElement.dataset.theme === "light" ? palettes.light : palettes.dark;
+      ctx.globalCompositeOperation = palette.blend;
 
       for (const p of pts) {
         let x, y, z;
@@ -114,8 +125,8 @@
         const depth = Math.max(0.15, Math.min(1, 0.65 - z1 / (R * 3)));
         const edge = 1 - Math.pow(Math.abs(p.u - 0.5) * 2, 6); // fade the helix ends
         const s = p.size * f * 9 * dpr * (p.halo ? 0.8 : 1);
-        ctx.globalAlpha = depth * edge * (p.halo ? 0.35 : 0.9);
-        ctx.drawImage(p.img, sx - s / 2, sy - s / 2, s, s);
+        ctx.globalAlpha = depth * edge * (p.halo ? 0.35 : 0.9) * palette.alpha;
+        ctx.drawImage(palette[p.img], sx - s / 2, sy - s / 2, s, s);
       }
 
       // rung lines (precedent links)
@@ -124,7 +135,7 @@
         const u = k / 46;
         const A = project(...point(u, 0, phase), rotY, tilt), B = project(...point(u, 1, phase), rotY, tilt);
         const edge = 1 - Math.pow(Math.abs(u - 0.5) * 2, 6);
-        ctx.strokeStyle = `rgba(94,234,212,${0.07 * edge})`;
+        ctx.strokeStyle = `rgba(${palette.line},${palette.lineA * edge})`;
         ctx.lineWidth = dpr;
         ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke();
       }

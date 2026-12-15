@@ -88,13 +88,13 @@ fetch("/api/eval").then((r) => r.json()).then((reports) => {
   const W = 640, H = 300, n = Math.max(...reports.map((r) => r.weeks.length));
   const x = (i) => 44 + (W - 60) * (i / Math.max(n - 1, 1));
   const y = (v) => 16 + (H - 50) * (1 - v);
-  const grid = [0, 0.25, 0.5, 0.75, 1].map((t) => `<line x1="44" x2="${W - 16}" y1="${y(t)}" y2="${y(t)}" stroke="#1c262d"/>
-      <text x="36" y="${y(t) + 4}" text-anchor="end" font-size="11" fill="#8a9a98">${pct(t)}</text>`).join("");
+  const grid = [0, 0.25, 0.5, 0.75, 1].map((t) => `<line x1="44" x2="${W - 16}" y1="${y(t)}" y2="${y(t)}" style="stroke:var(--line)"/>
+      <text x="36" y="${y(t) + 4}" text-anchor="end" font-size="11" style="fill:var(--muted)">${pct(t)}</text>`).join("");
   const lines = reports.map((r) => {
     const pts = r.weeks.map((wk, i) => `${x(i)},${y(wk.automation_rate)}`).join(" ");
     return `<polyline class="draw" pathLength="1" fill="none" stroke="${colors[r.mode]}" stroke-width="${r.mode === "clearledger" ? 3.2 : 2}" stroke-linejoin="round" points="${pts}"/>`;
   }).join("");
-  const ticks = Array.from({ length: n }, (_, i) => `<text x="${x(i)}" y="${H - 12}" text-anchor="middle" font-size="11" fill="#8a9a98">W${i + 1}</text>`).join("");
+  const ticks = Array.from({ length: n }, (_, i) => `<text x="${x(i)}" y="${H - 12}" text-anchor="middle" font-size="11" style="fill:var(--muted)">W${i + 1}</text>`).join("");
   $("#chart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" font-family="Inter, system-ui">${grid}${ticks}${lines}</svg>
     <p class="tiny" style="margin:8px 4px 0">Share of each week's exceptions resolved without a human</p>`;
   $("#proof-table").innerHTML = `<thead><tr><th>Agent</th><th class="n">Automated</th><th class="n">Accuracy alone</th><th class="n">Wrongly paid</th></tr></thead><tbody>

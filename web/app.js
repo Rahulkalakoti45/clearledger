@@ -203,9 +203,9 @@ async function renderEval() {
   const x = (i) => 28 + (W - 36) * (i / Math.max(n - 1, 1));
   const y = (v) => 10 + (H - 30) * (1 - v);
   const lines = reports.map((r) => `<polyline fill="none" stroke="${colors[r.mode]}" stroke-width="2.4" points="${r.weeks.map((w, i) => `${x(i)},${y(w.automation_rate)}`).join(" ")}"/>`).join("");
-  const grid = [0, 0.5, 1].map((t) => `<line x1="28" x2="${W - 8}" y1="${y(t)}" y2="${y(t)}" stroke="#1f2a31"/><text x="2" y="${y(t) + 4}" font-size="9" fill="#888">${pct(t)}</text>`).join("");
+  const grid = [0, 0.5, 1].map((t) => `<line x1="28" x2="${W - 8}" y1="${y(t)}" y2="${y(t)}" style="stroke:var(--chart-grid)"/><text x="2" y="${y(t) + 4}" font-size="9" style="fill:var(--chart-text)">${pct(t)}</text>`).join("");
   $("#eval").innerHTML = `
-    <svg viewBox="0 0 ${W} ${H}">${grid}${lines}<text x="28" y="${H - 4}" font-size="9" fill="#888">week 1</text><text x="${W - 40}" y="${H - 4}" font-size="9" fill="#888">week ${n}</text></svg>
+    <svg viewBox="0 0 ${W} ${H}">${grid}${lines}<text x="28" y="${H - 4}" font-size="9" style="fill:var(--chart-text)">week 1</text><text x="${W - 40}" y="${H - 4}" font-size="9" style="fill:var(--chart-text)">week ${n}</text></svg>
     <table><thead><tr><th>Agent</th><th class="num">Auto</th><th class="num">Accuracy</th><th class="num">Wrongly paid</th></tr></thead><tbody>
     ${reports.map((r) => `<tr><td><span class="wbar" style="width:10px;background:${colors[r.mode]}"></span> ${r.mode}</td><td class="num">${pct(r.automation_rate)}</td><td class="num">${(r.auto_accuracy * 100).toFixed(1)}%</td><td class="num">${rs(r.wrong_approved_rupees)}</td></tr>`).join("")}
     </tbody></table>

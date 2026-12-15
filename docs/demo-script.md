@@ -1,0 +1,38 @@
+# Demo script (about 3 minutes)
+
+**Set-up:** `docker compose up` (or `clearledger serve` against Hindsight Cloud). Reset with
+memory set to "Hindsight". Have the README results table open in a second tab.
+
+## 0:00 The problem (20 s)
+"Indian mid-size companies process thousands of invoices a month. A third have an
+exception: freight not on the PO, rupee rounding, partial delivery, a branch GSTIN. A
+senior clerk knows how each vendor's quirks are handled. When she is on leave, AP stops."
+
+## 0:20 Day 1: the agent knows nothing (40 s)
+Press **Next invoice** a few times. Show a Deccan Cold Chain GSTIN mismatch:
+"Needs you · nothing like this in memory yet". Approve it and type the reason: "Mumbai
+branch GSTIN, IGST is correct". "That reason just went into Hindsight as an experience,
+stamped with today's date."
+
+## 1:00 Three weeks later (40 s)
+**Fast-forward** twice. KPI "resolved by agent (last 40)" climbs from 0% to 60-70%. Open a
+Godavari invoice: "Resolved by the agent: APPROVE", with six precedents, who decided each
+one and their weights. "It cites its evidence. It does not guess."
+Point at the consolidated observations, then ask the memory: "What should a new clerk
+know about this vendor?"
+
+## 1:40 The moment that matters: a contract change (40 s)
+Fast-forward to early November. Open the Venkateswara freight exception. Fourteen past
+approvals are struck through: "decided under contract v1; v2 is now in force". The agent
+escalates. "A plain memory would have paid ₹4,085 of freight we no longer owe. That is
+the difference between remembering and learning."
+Optionally show a Kaveri Steel invoice with the `DRIFT` flag (price creep).
+
+## 2:20 Proof (30 s)
+Show the replay panel or README table: 90 days, 114 exceptions. Stateless 4%. Naive
+memory 65% with ₹27,849 wrongly approved. ClearLedger 65% with zero errors and 14 clerk
+hours saved per 90 days for 8 vendors.
+
+## 2:50 Close (10 s)
+"Every fix is learned once. Nothing is paid without a human. Next: Tally and Zoho
+connectors and GSTR-2B reconciliation."

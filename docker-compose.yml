@@ -1,0 +1,26 @@
+# One command: Hindsight (memory) + ClearLedger (agent + workbench).
+#   cp .env.example .env   # add your keys
+#   docker compose up
+# Workbench: http://localhost:8000   Hindsight control plane: http://localhost:9999
+services:
+  hindsight:
+    image: images.hindsight.ai/hindsight:latest
+    ports: ["8888:8888", "9999:9999"]
+    environment:
+      HINDSIGHT_API_LLM_PROVIDER: ${HINDSIGHT_API_LLM_PROVIDER:-groq}
+      HINDSIGHT_API_LLM_API_KEY: ${HINDSIGHT_API_LLM_API_KEY}
+      HINDSIGHT_API_WORKER_ID: clearledger
+    shm_size: 1g
+    stop_grace_period: 75s
+    volumes: ["hindsight-data:/home/hindsight/.pg0"]
+
+  app:
+    build: .
+    ports: ["8000:8000"]
+    env_file: .env
+    environment:
+      HINDSIGHT_URL: http://hindsight:8888
+    depends_on: [hindsight]  # the app connects lazily on the first request
+
+volumes:
+  hindsight-data:

@@ -1,0 +1,125 @@
+# ClearLedger
+
+**An Accounts Payable exception agent that learns every fix once.** Built on
+[Hindsight](https://hindsight.vectorize.io/) memory.
+
+> Your AP clerk resolves the same exceptions every month: Venkateswara's freight line,
+> Godavari's rupee rounding, Nizam's split deliveries, Coastal's resubmitted invoices.
+> The knowledge lives in one senior person's head. ClearLedger stores each decision in
+> Hindsight, resolves the recurring ones itself with citations, and still sends a human
+> anything new, contradictory, outdated or drifting.
+
+![learning curve](eval/results/learning_curve.svg)
+
+## The result: same 90 days of invoices, three agents
+
+182 invoices from 8 vendors, with 114 exceptions labelled by an experienced clerk
+(`clearledger eval`):
+
+| Agent | Resolved without a human | Accuracy when acting alone | Wrong auto-approvals | ₹ wrongly approved |
+|---|---|---|---|---|
+| **Stateless** (no memory) | 4% (duplicates only) | 100% | 0 | 0 |
+| **Naive memory** (copies past decisions) | 65% | 83.8% | **12** | **27,849** |
+| **ClearLedger** (Hindsight + guardrails) | **65%** | **100%** | **0** | **0** |
+
+The naive agent gets the same automation but is caught out twice:
+
+1. **Contract change.** On day 55, Venkateswara's contract v2 includes freight. Naive
+   memory keeps approving the freight line because "we always approved it". ClearLedger
+   marks all 14 old approvals as **stale** (decided under v1) and escalates.
+2. **Price creep.** Kaveri Steel raises prices by about 0.5% per invoice. Naive memory
+   approves the creep forever. ClearLedger flags **drift** once approved variances keep
+   rising, and escalates anything above the highest variance ever approved.
+
+The results hold across random seeds (7, 11 and 23: 64-69% automation, 0 wrong decisions).
+
+## How it works
+
+```
+ invoice PDF ─► reader (Groq gpt-oss-120b, JSON schema, retries, arithmetic check;
+                        falls back to a deterministic parser)
+            ─► 3-way match + GST checks   (deterministic: price, qty, freight, GST rate, GSTIN, duplicate)
+            ─► Hindsight recall           (tags vendor + exception type, all_strict, "as of" invoice date)
+            ─► precedent analysis         (recency half-life, variance similarity, contract staleness)
+            ─► guardrails                 (evidence, agreement, learned range, drift, ₹ limit, hard rules)
+            ─► AUTO-RESOLVED with citations  or  ESCALATED with a suggestion
+            ─► human / confirmed decision ─► Hindsight retain (experience, timestamped, document_id upsert)
+```
+
+* **Detection is deterministic; judgement comes from memory.** The LLM never decides
+  whether ₹4,085 of freight gets paid. It reads documents. Precedents from memory and
+  explicit rules decide.
+* **Autonomy is earned per vendor and per exception type** from weighted evidence. There
+  are no hand-written vendor rules: delete the memory bank and the agent is back to day 1.
+* **The agent never releases payments.** An auto-resolved exception only clears the
+  invoice for the normal payment-release approval.
+
+Details: [docs/architecture.md](docs/architecture.md) · How Hindsight is used:
+[docs/hindsight-usage.md](docs/hindsight-usage.md) · Demo script:
+[docs/demo-script.md](docs/demo-script.md)
+
+## Edge cases handled (each one has a test)
+
+| Situation | Behaviour |
+|---|---|
+| First time a vendor has an exception type | Escalate as `NOVEL` |
+| Too little evidence | Escalate as `LOW_EVIDENCE`, with a suggestion |
+| Clerks decided similar cases differently | Escalate as `CONFLICTING_PRECEDENTS` |
+| Contract renewed since the precedents | Ignore them as `STALE_PRECEDENTS`; escalate |
+| Variance above anything ever approved | Escalate as `OUTSIDE_LEARNED_RANGE` |
+| Approved variances keep rising | Escalate as `DRIFT` (price creep) |
+| More than ₹25,000 at risk | Escalate as `ABOVE_LIMIT` |
+| Duplicate invoice number | Always `BLOCK` (hard rule, no memory needed) |
+| Clerk overrides a decision | Same `document_id`, so the memory is replaced, not duplicated |
+| Hindsight unreachable | Escalate as `MEMORY_DOWN`; AP keeps working |
+| LLM returns bad JSON or wrong totals | Retry with the error fed back, then parser, then manual entry |
+
+## Run it
+
+```bash
+pip install -e ".[dev]"
+make test                      # 33 tests, offline
+make eval                      # 90-day replay with the offline memory double
+```
+
+With Hindsight, using Hindsight Cloud (use promo `MEMHACK1218`) or self-hosted:
+
+```bash
+cp .env.example .env           # set HINDSIGHT_URL / HINDSIGHT_API_KEY, optional GROQ_API_KEY
+docker compose up              # Hindsight + workbench on http://localhost:8000
+# or, against Hindsight Cloud:
+clearledger serve
+clearledger eval --memory hindsight --modes clearledger
+```
+
+> Hindsight runs its own LLM for fact extraction. Groq's free tier (8k tokens/min) is too
+> small for it. Use Hindsight Cloud or a paid key. `GROQ_API_KEY` for invoice reading is
+> optional; without it the deterministic parser reads the documents.
+
+## Repository layout
+
+```
+src/clearledger/
+  domain/       models (Invoice, PO, GRN, Contract), time-aware Books
+  matching/     deterministic 3-way match + GST checks
+  memory/       MemoryStore port; Hindsight adapter, offline double, null; record format
+  agent/        precedent analysis, guardrail policy, ApAgent service
+  llm/          Groq invoice extraction with validation, retries, fallback
+  data/         synthetic 90-day world with ground truth; invoice text rendering
+  simulation/   replays the world through the agent (eval and demo share it)
+  eval/         three-agent replay, metrics, SVG learning curve
+  api/          FastAPI workbench API
+web/            single-page workbench (no build step)
+tests/          unit, behaviour, contract and end-to-end tests
+```
+
+## Data
+
+`clearledger generate` writes `data/synthetic/world.json`. Vendors have real-looking
+GSTINs (Telangana 36, Andhra 37, Karnataka 29, Maharashtra 27), HSN codes with their
+correct GST rates, POs, partial goods receipts, and the reason each clerk gave for each
+decision. The ground truth is the clerk's decision, not the agent's.
+
+## License
+
+MIT

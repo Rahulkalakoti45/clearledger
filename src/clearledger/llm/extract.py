@@ -1,0 +1,227 @@
+"""Turn raw invoice text into a validated `Invoice`.
+
+Primary path: an LLM on Groq (default `openai/gpt-oss-120b`) asked for strict JSON.
+LLM output is never trusted blindly:
+  1. the reply must parse as JSON and validate against `InvoiceDraft`;
+  2. on failure, the validation error is sent back and the model retries (max 3);
+  3. the arithmetic is cross-checked (line amounts and tax must add up);
+  4. if the LLM is unavailable or keeps failing, a deterministic parser for the known
+     layout takes over, and if that fails too the invoice goes to manual entry.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import re
+from datetime import date, datetime
+
+import httpx
+from pydantic import BaseModel, ValidationError
+
+from clearledger.domain.books import Books
+from clearledger.domain.models import Invoice, LineItem
+
+log = logging.getLogger(__name__)
+
+
+class ExtractionError(RuntimeError):
+    """The invoice could not be read reliably; a human must key it in."""
+
+
+class DraftLine(BaseModel):
+    description: str
+    hsn: str
+    qty: float
+    unit_price: float
+    gst_rate: float
+
+
+class InvoiceDraft(BaseModel):
+    vendor_name: str
+    vendor_gstin: str
+    invoice_number: str
+    invoice_date: date
+    po_number: str
+    lines: list[DraftLine]
+    freight: float = 0.0
+    cgst: float = 0.0
+    sgst: float = 0.0
+    igst: float = 0.0
+    grand_total: float
+
+
+SYSTEM_PROMPT = (
+    "You extract Indian GST tax invoices into JSON. Reply with ONLY a JSON object with keys: "
+    "vendor_name, vendor_gstin, invoice_number, invoice_date (YYYY-MM-DD), po_number, "
+    "lines (list of {description, hsn, qty, unit_price, gst_rate}), freight, cgst, sgst, igst, "
+    "grand_total. Numbers must be plain numbers without commas or currency symbols. Use 0 "
+    "for absent charges. Never invent values that are not on the invoice."
+)
+
+
+class GroqExtractor:
+    def __init__(
+        self,
+        api_key: str,
+        model: str,
+        base_url: str,
+        max_attempts: int = 3,
+        transport: httpx.BaseTransport | None = None,  # injectable for tests
+    ) -> None:
+        self._http = httpx.Client(
+            base_url=base_url,
+            headers={"Authorization": f"Bearer {api_key}"},
+            timeout=60.0,
+            transport=transport,
+        )
+        self.model = model
+        self.max_attempts = max_attempts
+
+    def extract(self, text: str) -> InvoiceDraft:
+        messages = [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": text},
+        ]
+        last_error = "no attempt made"
+        reply = ""
+        for attempt in range(1, self.max_attempts + 1):
+            try:
+                reply = self._chat(messages)
+                draft = InvoiceDraft.model_validate(json.loads(reply))
+                _check_arithmetic(draft)
+                return draft
+            except (json.JSONDecodeError, ValidationError, ValueError) as err:
+                last_error = str(err)[:500]
+                log.info("extraction attempt %d rejected: %s", attempt, last_error)
+                messages.append({"role": "assistant", "content": reply})
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": f"That JSON was rejected: {last_error}. Fix it and reply with "
+                        "the corrected JSON object only.",
+                    }
+                )
+            except httpx.HTTPError as err:
+                last_error = f"LLM call failed: {err}"
+                log.warning(last_error)
+        raise ExtractionError(last_error)
+
+    def _chat(self, messages: list[dict]) -> str:
+        response = self._http.post(
+            "/chat/completions",
+            json={
+                "model": self.model,
+                "messages": messages,
+                "temperature": 0,
+                "response_format": {"type": "json_object"},
+            },
+        )
+        response.raise_for_status()
+        return response.json()["choices"][0]["message"]["content"]
+
+
+def _check_arithmetic(draft: InvoiceDraft) -> None:
+    subtotal = sum(li.qty * li.unit_price for li in draft.lines)
+    total = subtotal + draft.freight + draft.cgst + draft.sgst + draft.igst
+    if abs(total - draft.grand_total) > max(2.0, 0.001 * draft.grand_total):
+        raise ValueError(
+            f"lines + freight + tax = {total:.2f} but grand_total is {draft.grand_total:.2f}; "
+            "re-read the quantities, rates and tax lines"
+        )
+
+
+# ---- deterministic fallback -----------------------------------------------------------
+_NUM = r"([\d,]+\.?\d*)"
+
+
+def parse_known_layout(text: str) -> InvoiceDraft:
+    """Parser for the layout our vendors use. Raises ExtractionError if it does not fit."""
+
+    def find(pattern: str) -> str:
+        m = re.search(pattern, text)
+        if not m:
+            raise ExtractionError(f"field not found: {pattern}")
+        return m.group(1).strip()
+
+    def money(label: str) -> float:
+        m = re.search(rf"^{label}\s+{_NUM}\s*$", text, re.MULTILINE)
+        return float(m.group(1).replace(",", "")) if m else 0.0
+
+    line_re = re.compile(
+        rf"^(.{{1,44}}?)\s+(\d{{4}})\s+{_NUM}\s+{_NUM}\s+{_NUM}\s+{_NUM}\s*$", re.MULTILINE
+    )
+    lines = [
+        DraftLine(
+            description=m.group(1).strip(),
+            hsn=m.group(2),
+            qty=float(m.group(3).replace(",", "")),
+            unit_price=float(m.group(4).replace(",", "")),
+            gst_rate=float(m.group(5)),
+        )
+        for m in line_re.finditer(text)
+    ]
+    if not lines:
+        raise ExtractionError("no line items found")
+    vendor_name = text.splitlines()[1].strip()
+    draft = InvoiceDraft(
+        vendor_name=vendor_name,
+        vendor_gstin=find(r"GSTIN:\s*(\w{15})"),
+        invoice_number=find(r"Invoice No:\s*(\S+)"),
+        invoice_date=datetime.strptime(find(r"Date:\s*(\d{2}-\d{2}-\d{4})"), "%d-%m-%Y").date(),
+        po_number=find(r"Your PO:\s*(\S+)"),
+        lines=lines,
+        freight=money("Freight & forwarding"),
+        cgst=money("CGST"),
+        sgst=money("SGST"),
+        igst=money("IGST"),
+        grand_total=money(r"GRAND TOTAL \(INR\)"),
+    )
+    _check_arithmetic(draft)
+    return draft
+
+
+def draft_to_invoice(draft: InvoiceDraft, books: Books, invoice_id: str) -> Invoice:
+    """Resolve the vendor and SKUs against master data."""
+    vendor = next((v for v in books.vendors.values() if v.gstin == draft.vendor_gstin), None)
+    vendor = vendor or next(
+        (v for v in books.vendors.values() if v.name.lower() == draft.vendor_name.lower()), None
+    )
+    if vendor is None:
+        raise ExtractionError(f"unknown vendor {draft.vendor_name} / {draft.vendor_gstin}")
+    po = books.purchase_orders.get(draft.po_number)
+    by_desc = {li.description.lower(): li.sku for li in (po.lines if po else [])}
+    lines = [
+        LineItem(
+            sku=by_desc.get(dl.description.lower(), dl.description[:20].upper()),
+            description=dl.description,
+            hsn=dl.hsn,
+            qty=dl.qty,
+            unit_price=dl.unit_price,
+            gst_rate=dl.gst_rate,
+        )
+        for dl in draft.lines
+    ]
+    return Invoice(
+        id=invoice_id,
+        invoice_number=draft.invoice_number,
+        vendor_id=vendor.id,
+        vendor_gstin=draft.vendor_gstin,
+        po_number=draft.po_number,
+        invoice_date=draft.invoice_date,
+        lines=lines,
+        freight=draft.freight,
+        cgst=draft.cgst,
+        sgst=draft.sgst,
+        igst=draft.igst,
+    )
+
+
+def extract_invoice(text: str, extractor: GroqExtractor | None) -> tuple[InvoiceDraft, str]:
+    """Returns the draft and which path produced it ("llm" or "parser")."""
+    if extractor is not None:
+        try:
+            return extractor.extract(text), "llm"
+        except ExtractionError as err:
+            log.warning("LLM extraction failed, falling back to parser: %s", err)
+    return parse_known_layout(text), "parser"

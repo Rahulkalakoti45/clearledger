@@ -86,7 +86,7 @@ With Hindsight, using Hindsight Cloud (use promo `MEMHACK1218`) or self-hosted:
 
 ```bash
 cp .env.example .env           # set HINDSIGHT_URL / HINDSIGHT_API_KEY, optional GROQ_API_KEY
-docker compose up              # Hindsight + workbench on http://localhost:8000
+docker compose up              # Hindsight + app: landing page http://localhost:8000, workbench /app
 # or, against Hindsight Cloud:
 clearledger serve
 clearledger eval --memory hindsight --modes clearledger
@@ -108,8 +108,8 @@ src/clearledger/
   data/         synthetic 90-day world with ground truth; invoice text rendering
   simulation/   replays the world through the agent (eval and demo share it)
   eval/         three-agent replay, metrics, SVG learning curve
-  api/          FastAPI workbench API
-web/            single-page workbench (no build step)
+  api/          FastAPI: landing page (/), workbench (/app), JSON API (/api)
+web/            landing page + single-page workbench (no build step)
 tests/          unit, behaviour, contract and end-to-end tests
 ```
 

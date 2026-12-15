@@ -3,12 +3,15 @@
 **Set-up:** `docker compose up` (or `clearledger serve` against Hindsight Cloud). Reset with
 memory set to "Hindsight". Have the README results table open in a second tab.
 
-## 0:00 The problem (20 s)
+## 0:00 The problem (20 s), on the landing page `/`
+Open on the hero. Scroll to "Same invoice, three agents" and click No memory, then Naive
+memory, then ClearLedger. That sets up the whole story before the live demo.
+
 "Indian mid-size companies process thousands of invoices a month. A third have an
 exception: freight not on the PO, rupee rounding, partial delivery, a branch GSTIN. A
 senior clerk knows how each vendor's quirks are handled. When she is on leave, AP stops."
 
-## 0:20 Day 1: the agent knows nothing (40 s)
+## 0:20 Day 1: the agent knows nothing (40 s), in the workbench `/app`
 Press **Next invoice** a few times. Show a Deccan Cold Chain GSTIN mismatch:
 "Needs you · nothing like this in memory yet". Approve it and type the reason: "Mumbai
 branch GSTIN, IGST is correct". "That reason just went into Hindsight as an experience,

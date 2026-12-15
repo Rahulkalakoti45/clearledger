@@ -78,3 +78,8 @@ def test_api_autopilot_fast_forward(client):
     out = client.post("/api/step", json={"count": 60, "autopilot": True}).json()
     assert len(out["processed"]) == 60
     assert client.get("/api/state").json()["needs_review"] == 0
+
+
+def test_landing_and_workbench_pages_are_served(client):
+    assert "learned once" in client.get("/").text
+    assert 'id="inbox"' in client.get("/app").text

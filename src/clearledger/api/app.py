@@ -193,7 +193,12 @@ def eval_results() -> list[dict]:
 
 
 @app.get("/")
-def index() -> FileResponse:
+def landing() -> FileResponse:
+    return FileResponse(WEB_DIR / "landing.html")
+
+
+@app.get("/app")
+def workbench() -> FileResponse:
     return FileResponse(WEB_DIR / "index.html")
 
 

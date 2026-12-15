@@ -1,0 +1,80 @@
+"""End to end: the 90-day replay and the web API, both on the offline memory backend."""
+
+from __future__ import annotations
+
+import pytest
+from fastapi.testclient import TestClient
+
+from clearledger.eval.replay import MODES, run_mode
+from clearledger.memory.local_store import LocalMemory
+
+
+@pytest.fixture(scope="module")
+def reports(world):
+    return {name: run_mode(world, mode, LocalMemory) for name, mode in MODES.items()}
+
+
+def test_stateless_agent_cannot_automate_beyond_hard_rules(reports):
+    assert reports["stateless"].automation_rate < 0.1
+
+
+def test_memory_makes_the_agent_learn(reports):
+    clearledger = reports["clearledger"]
+    assert clearledger.automation_rate > 0.55
+    assert clearledger.weeks[0].automation_rate < clearledger.weeks[-1].automation_rate
+
+
+def test_clearledger_never_wrongly_approves_while_naive_memory_does(reports):
+    assert reports["naive-memory"].wrong_auto_approvals > 0
+    assert reports["clearledger"].wrong_auto_approvals == 0
+    assert reports["clearledger"].auto_accuracy == 1.0
+
+
+@pytest.fixture()
+def client(monkeypatch):
+    from clearledger.api import app as app_module
+    from clearledger.config import Settings
+
+    monkeypatch.setattr(
+        app_module,
+        "settings",
+        Settings.from_env().__class__(
+            memory_backend="local",
+            hindsight_url="",
+            hindsight_api_key=None,
+            bank_id="t",
+            groq_api_key=None,
+            groq_model="m",
+            groq_base_url="",
+            seed=7,
+        ),
+    )
+    monkeypatch.setattr(app_module, "_bench", None)
+    return TestClient(app_module.app)
+
+
+def test_api_flow_step_review_resolve(client):
+    assert client.get("/api/state").json()["memory"] == "local"
+    for _ in range(10):
+        [case] = client.post("/api/step", json={"count": 1}).json()["processed"]
+        if case["status"] == "NEEDS_REVIEW":
+            break
+    detail = client.get(f"/api/cases/{case['invoice_id']}").json()
+    assert detail["read_by"] == "parser"
+    exc = next(e for e in detail["exception_cases"] if e["final"] is None)
+    resolved = client.post(
+        f"/api/cases/{case['invoice_id']}/resolve",
+        json={
+            "exception_type": exc["type"],
+            "resolution": "APPROVE",
+            "note": "standing arrangement",
+        },
+    ).json()
+    assert any(e["final"] == "APPROVE" for e in resolved["exception_cases"])
+    assert client.get("/api/cases/nope").status_code == 404
+
+
+def test_api_autopilot_fast_forward(client):
+    out = client.post("/api/step", json={"count": 60, "autopilot": True}).json()
+    assert len(out["processed"]) == 60
+    assert client.get("/api/state").json()["needs_review"] == 0

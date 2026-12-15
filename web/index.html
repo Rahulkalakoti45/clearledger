@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ClearLedger · AP exceptions that learn</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">CL</div>
+      <div>
+        <h1>ClearLedger</h1>
+        <p>Accounts Payable exceptions, learned once · Deccan Fresh Foods, Hyderabad</p>
+      </div>
+    </div>
+    <div class="chips">
+      <span class="chip" id="chip-memory">memory: …</span>
+      <span class="chip" id="chip-llm">reader: …</span>
+      <span class="chip" id="chip-date">day: …</span>
+    </div>
+    <div class="actions">
+      <button id="btn-next" class="primary">Next invoice ▸</button>
+      <button id="btn-ff" title="The ground-truth clerk answers escalations">Fast-forward 2 weeks ⏩</button>
+      <select id="sel-memory" title="Memory backend for a fresh run">
+        <option value="hindsight">Hindsight</option>
+        <option value="local">Local (offline)</option>
+        <option value="none">No memory</option>
+      </select>
+      <button id="btn-reset" class="ghost">Reset</button>
+    </div>
+  </header>
+
+  <section class="kpis">
+    <div class="kpi"><span id="k-processed">0</span><label>invoices processed</label></div>
+    <div class="kpi"><span id="k-exceptions">0</span><label>exceptions</label></div>
+    <div class="kpi good"><span id="k-auto">0%</span><label>resolved by agent (all time)</label></div>
+    <div class="kpi good"><span id="k-recent">0%</span><label>resolved by agent (last 40 invoices)</label></div>
+    <div class="kpi warn"><span id="k-review">0</span><label>waiting for you</label></div>
+  </section>
+  <div id="progress" class="progress hidden"><div></div></div>
+
+  <main class="grid">
+    <section class="panel inbox">
+      <div class="panel-head"><h2>Inbox</h2><span class="muted" id="inbox-count"></span></div>
+      <div class="filters">
+        <button data-filter="all" class="on">All</button>
+        <button data-filter="NEEDS_REVIEW">Needs review</button>
+        <button data-filter="AUTO_RESOLVED">Agent</button>
+      </div>
+      <ul id="inbox"></ul>
+    </section>
+
+    <section class="panel case" id="case">
+      <div class="empty">
+        <h2>Watch the agent learn.</h2>
+        <p>Press <b>Next invoice</b>. On day 1 the agent knows nothing, so it sends every
+          exception to you. Each decision you make is stored in Hindsight. Fast-forward a few
+          weeks and it resolves the recurring ones itself, citing the past decisions it relied on.
+          It still escalates anything new, contradictory, stale or drifting.</p>
+      </div>
+    </section>
+
+    <aside class="panel memory">
+      <div class="panel-head"><h2>Ask the memory</h2><span class="muted">Hindsight reflect</span></div>
+      <select id="ask-vendor"></select>
+      <textarea id="ask-q" rows="2">What have we learned about this vendor's billing, and what should a new clerk watch out for?</textarea>
+      <button id="btn-ask">Ask</button>
+      <div id="ask-a" class="answer muted">Answers cite what the AP team actually decided.</div>
+
+      <div class="panel-head"><h2>Proof: 90-day replay</h2><span class="muted">eval/results</span></div>
+      <div id="eval"></div>
+    </aside>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,156 @@
+"""Hindsight-backed memory: the production backend.
+
+What this uses from Hindsight, and why:
+  * retain with `timestamp`      - each decision is anchored to the day it was made, so
+                                   recall can be run "as of" any day in a replay.
+  * retain with `document_id`    - re-deciding an exception upserts instead of duplicating.
+  * tags + `all_strict` matching - one bank serves every vendor without cross-talk.
+  * `observation_scopes`         - Hindsight consolidates per-vendor *observations*
+                                   ("Godavari always rounds prices up to the rupee"), which
+                                   the UI shows as what the agent has learned.
+  * bank mission, disposition and directives - shape `reflect` into a cautious AP analyst
+                                   that never talks itself into paying a duplicate.
+"""
+
+from __future__ import annotations
+
+import logging
+from datetime import datetime
+
+from hindsight_client import Hindsight
+
+from clearledger.memory.base import MemoryHit, Reflection
+
+log = logging.getLogger(__name__)
+
+BANK_MISSION = (
+    "You are the institutional memory of an Accounts Payable team at an Indian food "
+    "manufacturer. You remember how each invoice exception was resolved, by whom and why, "
+    "and which vendor contracts were in force at the time, so that recurring exceptions "
+    "can be resolved the same way and changed circumstances are noticed."
+)
+RETAIN_MISSION = (
+    "Extract who decided, which vendor, which exception type, the resolution, the "
+    "variance, the contract version, and the reason. Keep vendor names and GSTINs exact."
+)
+OBSERVATIONS_MISSION = (
+    "Form durable beliefs about each vendor's billing habits (freight, rounding, split "
+    "deliveries, GSTIN branches, price drift) and how the AP team treats them."
+)
+DIRECTIVES = {
+    "no-duplicate-payments": "Never recommend paying an invoice flagged as a duplicate.",
+    "contracts-win": (
+        "If a precedent was decided under an older contract version than the one now in "
+        "force, say so and do not rely on it."
+    ),
+    "cite-precedents": "Always cite the specific past decisions you relied on, with dates.",
+}
+
+
+class HindsightMemory:
+    name = "hindsight"
+
+    def __init__(self, client: Hindsight, bank_id: str) -> None:
+        self._client = client
+        self.bank_id = bank_id
+
+    @classmethod
+    def connect(cls, base_url: str, api_key: str | None, bank_id: str) -> HindsightMemory:
+        memory = cls(Hindsight(base_url=base_url, api_key=api_key, timeout=120.0), bank_id)
+        memory.ensure_bank()
+        return memory
+
+    def ensure_bank(self) -> None:
+        self._client.create_bank(
+            self.bank_id,
+            name="ClearLedger AP memory",
+            mission=BANK_MISSION,
+            retain_mission=RETAIN_MISSION,
+            observations_mission=OBSERVATIONS_MISSION,
+            enable_observations=True,
+            disposition_skepticism=4,
+            disposition_literalism=4,
+            disposition_empathy=2,
+        )
+        existing = {d.name for d in self._client.list_directives(self.bank_id).items}
+        for name, content in DIRECTIVES.items():
+            if name not in existing:
+                self._client.create_directive(self.bank_id, name=name, content=content)
+
+    def retain(
+        self,
+        *,
+        content: str,
+        document_id: str,
+        tags: list[str],
+        metadata: dict[str, str],
+        timestamp: datetime,
+        context: str,
+    ) -> None:
+        vendor_scopes = [[t] for t in tags if t.startswith("vendor:")]
+        self._client.retain(
+            self.bank_id,
+            content,
+            timestamp=timestamp,
+            context=context,
+            document_id=document_id,
+            metadata=metadata,
+            tags=tags,
+            observation_scopes=vendor_scopes or None,
+        )
+
+    def recall(
+        self,
+        *,
+        query: str,
+        tags: list[str],
+        as_of: datetime,
+        types: tuple[str, ...] = ("world", "experience"),
+        max_tokens: int = 2048,
+    ) -> list[MemoryHit]:
+        response = self._client.recall(
+            self.bank_id,
+            query,
+            types=list(types),
+            max_tokens=max_tokens,
+            budget="mid",
+            query_timestamp=as_of.isoformat(),
+            tags=tags,
+            tags_match="all_strict",
+        )
+        return [
+            MemoryHit(
+                id=r.id,
+                text=r.text,
+                type=r.type or "world",
+                document_id=r.document_id,
+                tags=tuple(r.tags or ()),
+                metadata=dict(r.metadata or {}),
+                occurred_at=r.occurred_start or r.mentioned_at,
+            )
+            for r in response.results
+        ]
+
+    def reflect(self, *, query: str, tags: list[str]) -> Reflection:
+        response = self._client.reflect(
+            self.bank_id,
+            query,
+            budget="mid",
+            tags=tags,
+            tags_match="all_strict",
+            include_facts=True,
+        )
+        cited: list[str] = []
+        based_on = getattr(response, "based_on", None)
+        memories = getattr(based_on, "memories", None) or []
+        for m in memories:
+            if getattr(m, "id", None):
+                cited.append(m.id)
+        return Reflection(text=response.text or "", cited_ids=tuple(cited))
+
+    def reset(self) -> None:
+        try:
+            self._client.delete_bank(self.bank_id)
+        except Exception:  # noqa: BLE001 - a missing bank is fine
+            log.info("bank %s did not exist", self.bank_id)
+        self.ensure_bank()

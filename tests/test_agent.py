@@ -1,0 +1,146 @@
+"""Behaviour of the agent with memory: learning, staleness, drift, limits, outages."""
+
+from __future__ import annotations
+
+from datetime import date, timedelta
+
+from conftest import TODAY, make_books, make_invoice
+
+from clearledger.agent.policy import Outcome
+from clearledger.agent.service import AGENT_NAME, ApAgent
+from clearledger.domain.models import Contract, ExceptionType, Resolution
+from clearledger.memory.base import NullMemory
+from clearledger.memory.local_store import LocalMemory
+
+
+def teach(
+    agent: ApAgent,
+    n: int,
+    resolution: Resolution,
+    *,
+    freight: float = 80.0,
+    start: date = TODAY,
+    price: float = 40.0,
+) -> None:
+    """Process n invoices and have a clerk resolve each escalation the same way."""
+    for i in range(n):
+        case = agent.process(
+            make_invoice(
+                number=f"T-{start}-{i}", freight=freight, price=price, on=start + timedelta(days=i)
+            )
+        )
+        for exc in case.exceptions:
+            if exc.open:
+                agent.resolve(
+                    case, exc, resolution, by="Priya", note="as usual", on=case.invoice.invoice_date
+                )
+
+
+def test_first_time_exception_is_escalated_as_novel():
+    agent = ApAgent(LocalMemory(), make_books())
+    [exc] = agent.process(make_invoice(freight=80)).exceptions
+    assert exc.decision.outcome is Outcome.ESCALATED
+    assert "NOVEL" in exc.decision.flags
+
+
+def test_agent_learns_a_recurring_resolution_and_cites_it():
+    agent = ApAgent(LocalMemory(), make_books())
+    teach(agent, 3, Resolution.APPROVE)
+    case = agent.process(make_invoice(number="NEW", freight=82, on=TODAY + timedelta(days=5)))
+    [exc] = case.exceptions
+    assert exc.decision.outcome is Outcome.AUTO_RESOLVED
+    assert exc.final is Resolution.APPROVE and exc.resolved_by == AGENT_NAME
+    assert len([p for p in exc.precedents if not p.stale]) == 3
+    assert "T-" in exc.note  # the auto-resolution cites the invoices it relied on
+
+
+def test_without_memory_nothing_is_ever_learned():
+    agent = ApAgent(NullMemory(), make_books())
+    teach(agent, 5, Resolution.APPROVE)
+    [exc] = agent.process(make_invoice(number="NEW", freight=80)).exceptions
+    assert exc.decision.outcome is Outcome.ESCALATED
+
+
+def test_contract_change_makes_old_precedents_stale():
+    v2_from = TODAY + timedelta(days=10)
+    v2 = Contract(
+        vendor_id="V99",
+        version=2,
+        effective_from=v2_from,
+        unit_prices={"BOX": 40.0},
+        freight_included=True,
+    )
+    agent = ApAgent(LocalMemory(), make_books(extra_contracts=[v2]))
+    teach(agent, 4, Resolution.APPROVE)
+    [exc] = agent.process(make_invoice(number="AFTER", freight=80, on=v2_from)).exceptions
+    assert exc.decision.outcome is Outcome.ESCALATED
+    assert "STALE_PRECEDENTS" in exc.decision.flags
+    assert all(p.stale for p in exc.precedents)
+
+
+def test_variance_above_anything_approved_is_escalated():
+    agent = ApAgent(LocalMemory(), make_books())
+    teach(agent, 4, Resolution.APPROVE, freight=60)  # 1.5%
+    [exc] = agent.process(
+        make_invoice(number="BIG", freight=200, on=TODAY + timedelta(5))
+    ).exceptions  # 5%
+    assert exc.decision.outcome is Outcome.ESCALATED
+
+
+def test_rising_approved_prices_trigger_drift_guard():
+    agent = ApAgent(LocalMemory(), make_books())
+    for i, price in enumerate([40.2, 40.36, 40.52, 40.68]):
+        teach(agent, 1, Resolution.APPROVE, price=price, freight=0, start=TODAY + timedelta(days=i))
+    [exc] = agent.process(
+        make_invoice(number="CREEP", price=40.84, on=TODAY + timedelta(9))
+    ).exceptions
+    assert exc.exception.type is ExceptionType.PRICE_VARIANCE
+    assert "DRIFT" in exc.decision.flags
+    assert exc.decision.outcome is Outcome.ESCALATED
+
+
+def test_conflicting_precedents_are_escalated():
+    agent = ApAgent(LocalMemory(), make_books())
+    teach(agent, 2, Resolution.APPROVE)
+    teach(agent, 2, Resolution.DISPUTE, start=TODAY + timedelta(days=2))
+    [exc] = agent.process(
+        make_invoice(number="MIXED", freight=80, on=TODAY + timedelta(5))
+    ).exceptions
+    assert exc.decision.outcome is Outcome.ESCALATED
+    assert "CONFLICTING_PRECEDENTS" in exc.decision.flags
+
+
+def test_duplicates_are_blocked_even_without_memory():
+    agent = ApAgent(NullMemory(), make_books())
+    agent.process(make_invoice())
+    [exc] = agent.process(make_invoice(id_="again", on=TODAY + timedelta(days=6))).exceptions
+    assert exc.exception.type is ExceptionType.DUPLICATE
+    assert exc.final is Resolution.BLOCK
+
+
+def test_overriding_a_decision_replaces_the_memory_instead_of_duplicating_it():
+    memory = LocalMemory()
+    agent = ApAgent(memory, make_books())
+    case = agent.process(make_invoice(freight=80))
+    [exc] = case.exceptions
+    agent.resolve(case, exc, Resolution.APPROVE, by="Priya", note="ok", on=TODAY)
+    agent.resolve(case, exc, Resolution.DISPUTE, by="Ravi", note="actually no", on=TODAY)
+    hits = memory.recall(query="", tags=["vendor:V99"], as_of=case_end(TODAY))
+    assert [h.metadata["resolution"] for h in hits] == ["DISPUTE"]
+
+
+def test_memory_outage_escalates_instead_of_guessing():
+    class Down(LocalMemory):
+        def recall(self, **_):
+            raise ConnectionError("hindsight unreachable")
+
+    agent = ApAgent(Down(), make_books())
+    [exc] = agent.process(make_invoice(freight=80)).exceptions
+    assert exc.decision.outcome is Outcome.ESCALATED
+    assert "MEMORY_DOWN" in exc.decision.flags
+
+
+def case_end(day: date):
+    from clearledger.agent.service import end_of_day
+
+    return end_of_day(day)

@@ -5,6 +5,22 @@ const rs = (n) => "₹" + Number(n).toLocaleString("en-IN", { maximumFractionDig
 const pct = (x) => Math.round(x * 100) + "%";
 
 let state = null;
+const seen = new Set();
+const shown = {};
+
+function tween(sel, target, fmt) {
+  const el = $(sel), from = shown[sel] ?? 0;
+  shown[sel] = target;
+  if (from === target) { el.textContent = fmt(target); return; }
+  const kpi = el.closest(".kpi");
+  kpi.classList.remove("bump"); void kpi.offsetWidth; kpi.classList.add("bump");
+  const t0 = performance.now(), dur = 700;
+  (function tick(now) {
+    const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+    el.textContent = fmt(from + (target - from) * e);
+    if (k < 1) requestAnimationFrame(tick);
+  })(t0);
+}
 let selected = null;
 let filter = "all";
 
@@ -26,11 +42,11 @@ async function refresh() {
   $("#chip-memory").classList.toggle("on", state.memory === "hindsight");
   $("#chip-llm").textContent = "reader: " + (state.llm || "deterministic parser");
   $("#chip-date").textContent = "day " + dayNumber(state.today) + " · " + (state.today || "not started");
-  $("#k-processed").textContent = `${state.processed} / ${state.total}`;
-  $("#k-exceptions").textContent = state.exceptions;
-  $("#k-auto").textContent = pct(state.automation_rate);
-  $("#k-recent").textContent = pct(state.recent_automation_rate);
-  $("#k-review").textContent = state.needs_review;
+  tween("#k-processed", state.processed, (v) => `${Math.round(v)} / ${state.total}`);
+  tween("#k-exceptions", state.exceptions, (v) => Math.round(v));
+  tween("#k-auto", state.automation_rate, pct);
+  tween("#k-recent", state.recent_automation_rate, pct);
+  tween("#k-review", state.needs_review, (v) => Math.round(v));
   $("#sel-memory").value = state.memory;
   renderInbox();
   if (!$("#ask-vendor").options.length) {
@@ -46,12 +62,17 @@ function dayNumber(iso) {
 function renderInbox() {
   const cases = state.cases.filter((c) => filter === "all" || c.status === filter);
   $("#inbox-count").textContent = `${cases.length} shown`;
+  if (!state.cases.length) {
+    $("#inbox").innerHTML = `<li class="inbox-empty">182 invoices are waiting in the mailroom.<br />Press <b>Next invoice</b> to start.</li>`;
+    return;
+  }
   $("#inbox").innerHTML = cases.map((c) => `
-    <li data-id="${esc(c.invoice_id)}" class="${c.invoice_id === selected ? "sel" : ""}">
+    <li data-id="${esc(c.invoice_id)}" class="${c.invoice_id === selected ? "sel" : ""} ${seen.has(c.invoice_id) ? "" : "new"}">
       <div class="row1"><b>${esc(c.vendor)}</b><span class="pill ${c.status}">${label(c.status)}</span></div>
       <div class="row2"><span>${esc(c.invoice_number)} · ${c.date}</span><span>${rs(c.total)}</span></div>
     </li>`).join("");
   for (const li of document.querySelectorAll("#inbox li")) li.onclick = () => openCase(li.dataset.id);
+  cases.forEach((c) => seen.add(c.invoice_id));
 }
 
 const label = (s) => ({ STRAIGHT_THROUGH: "clean", AUTO_RESOLVED: "agent", NEEDS_REVIEW: "review", RESOLVED: "done" }[s] || s);
@@ -195,15 +216,17 @@ $("#btn-ff").onclick = () => step(28, true);
 $("#btn-reset").onclick = async () => {
   if (!confirm(`Start over with "${$("#sel-memory").value}" memory? This wipes the memory bank.`)) return;
   busy(true);
-  try { await api("/api/reset", { memory: $("#sel-memory").value }); selected = null; $("#case").innerHTML = ""; await refresh(); }
+  try { await api("/api/reset", { memory: $("#sel-memory").value }); location.reload(); }
   catch (err) { alert(err.message); } finally { busy(false); }
 };
 $("#btn-ask").onclick = async () => {
   $("#ask-a").textContent = "Thinking with Hindsight reflect…";
+  $("#ask-a").classList.add("thinking");
   try {
     const r = await api("/api/ask", { question: $("#ask-q").value, vendor_id: $("#ask-vendor").value });
     $("#ask-a").textContent = r.answer;
   } catch (err) { $("#ask-a").textContent = err.message; }
+  $("#ask-a").classList.remove("thinking");
 };
 for (const b of document.querySelectorAll(".filters button")) {
   b.onclick = () => {
@@ -214,4 +237,5 @@ for (const b of document.querySelectorAll(".filters button")) {
 }
 
 refresh().catch((err) => alert("Could not reach the API: " + err.message));
+if ($("#empty-helix")) MemoryHelix($("#empty-helix"), { centerX: 0.78, centerY: 0.5, scale: 1.05, particles: 1300, interactive: false });
 renderEval();

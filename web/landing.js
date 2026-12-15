@@ -4,52 +4,26 @@ const $ = (s) => document.querySelector(s);
 const rs = (n) => "₹" + Math.round(n).toLocaleString("en-IN");
 const pct = (x) => Math.round(x * 100) + "%";
 
-// ---- hero: a field of ledger rows; each dot is a decision flowing into memory --------
-(function field() {
-  const c = $("#ledger-field");
-  const ctx = c.getContext("2d");
-  let w, h, dots;
-  const colors = ["45,212,191", "52,211,153", "167,243,208", "251,191,36"];
-  function reset() {
-    w = c.width = c.offsetWidth * devicePixelRatio;
-    h = c.height = c.offsetHeight * devicePixelRatio;
-    dots = Array.from({ length: 140 }, () => ({
-      x: Math.random() * w, row: Math.floor(Math.random() * 28),
-      v: (0.25 + Math.random() * 0.9) * devicePixelRatio,
-      c: colors[Math.random() < 0.08 ? 3 : Math.floor(Math.random() * 3)],
-      r: (0.8 + Math.random() * 1.8) * devicePixelRatio,
-    }));
-  }
-  function frame() {
-    ctx.clearRect(0, 0, w, h);
-    const rowH = h / 28;
-    ctx.strokeStyle = "rgba(255,255,255,0.025)";
-    for (let i = 0; i < 28; i++) { ctx.beginPath(); ctx.moveTo(w * 0.35, i * rowH); ctx.lineTo(w, i * rowH); ctx.stroke(); }
-    for (const d of dots) {
-      d.x += d.v;
-      if (d.x > w) { d.x = w * 0.3; d.row = Math.floor(Math.random() * 28); }
-      const y = d.row * rowH + rowH / 2;
-      const fade = Math.min(1, Math.max(0, (d.x - w * 0.32) / (w * 0.25)));
-      ctx.fillStyle = `rgba(${d.c},${0.75 * fade})`;
-      ctx.shadowColor = `rgba(${d.c},${fade})`;
-      ctx.shadowBlur = 10 * devicePixelRatio;
-      ctx.beginPath(); ctx.arc(d.x, y, d.r, 0, Math.PI * 2); ctx.fill();
-      d.y = y; d.fade = fade;
-    }
-    ctx.shadowBlur = 0;
-    for (let i = 0; i < dots.length; i++) for (let j = i + 1; j < dots.length; j++) {
-      const a = dots[i], b = dots[j];
-      const dist = Math.hypot(a.x - b.x, a.y - b.y);
-      if (dist < 70 * devicePixelRatio && a.fade > 0.5 && b.fade > 0.5) {
-        ctx.strokeStyle = `rgba(45,212,191,${0.18 * (1 - dist / (70 * devicePixelRatio))})`;
-        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-      }
-    }
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) requestAnimationFrame(frame);
-  }
-  addEventListener("resize", reset);
-  reset(); frame();
-})();
+// ---- hero: the 3D memory helix -----------------------------------------------------------
+MemoryHelix($("#ledger-field"), { centerX: () => (innerWidth > 1180 ? 0.66 : 0.5), centerY: 0.52 });
+
+// ---- reveal on scroll, count-up numbers ---------------------------------------------------
+const io = new IntersectionObserver((entries) => {
+  for (const e of entries) if (e.isIntersecting) { e.target.classList.add("shown"); io.unobserve(e.target); }
+}, { threshold: 0.15 });
+document.querySelectorAll(".reveal, .steps li, .flags div").forEach((el, i) => {
+  el.style.setProperty("--d", `${(i % 6) * 70}ms`);
+  io.observe(el);
+});
+
+function countUp(el, target, fmt) {
+  const t0 = performance.now(), dur = 1400;
+  (function tick(now) {
+    const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+    el.textContent = fmt(target * e);
+    if (k < 1) requestAnimationFrame(tick);
+  })(t0);
+}
 
 // ---- the comparison ---------------------------------------------------------------------
 const PRECEDENTS = [
@@ -98,12 +72,16 @@ fetch("/api/eval").then((r) => r.json()).then((reports) => {
   if (!reports.length) return;
   const by = Object.fromEntries(reports.map((r) => [r.mode, r]));
   const cl = by.clearledger, naive = by["naive-memory"];
-  if (cl) {
-    $('[data-stat="automation"]').textContent = pct(cl.automation_rate);
-    $('[data-stat="wrong"]').textContent = rs(cl.wrong_approved_rupees);
-    $('[data-stat="hours"]').textContent = cl.hours_saved.toFixed(0) + " h";
-  }
-  if (naive) $('[data-stat="naive"]').textContent = rs(naive.wrong_approved_rupees);
+  const stats = {
+    automation: [cl?.automation_rate ?? 0.65, pct], wrong: [cl?.wrong_approved_rupees ?? 0, rs],
+    naive: [naive?.wrong_approved_rupees ?? 27849, rs], hours: [cl?.hours_saved ?? 14, (v) => v.toFixed(0) + " h"],
+  };
+  const statObs = new IntersectionObserver((es) => {
+    if (!es[0].isIntersecting) return;
+    for (const [k, [v, f]] of Object.entries(stats)) countUp($(`[data-stat="${k}"]`), v, f);
+    statObs.disconnect();
+  }, { threshold: 0.4 });
+  statObs.observe($("#stats"));
 
   const colors = { stateless: "#5b6b69", "naive-memory": "#fbbf24", clearledger: "#34d399" };
   const names = { stateless: "No memory", "naive-memory": "Naive memory", clearledger: "ClearLedger" };
@@ -114,7 +92,7 @@ fetch("/api/eval").then((r) => r.json()).then((reports) => {
       <text x="36" y="${y(t) + 4}" text-anchor="end" font-size="11" fill="#8a9a98">${pct(t)}</text>`).join("");
   const lines = reports.map((r) => {
     const pts = r.weeks.map((wk, i) => `${x(i)},${y(wk.automation_rate)}`).join(" ");
-    return `<polyline fill="none" stroke="${colors[r.mode]}" stroke-width="${r.mode === "clearledger" ? 3.2 : 2}" stroke-linejoin="round" points="${pts}"/>`;
+    return `<polyline class="draw" pathLength="1" fill="none" stroke="${colors[r.mode]}" stroke-width="${r.mode === "clearledger" ? 3.2 : 2}" stroke-linejoin="round" points="${pts}"/>`;
   }).join("");
   const ticks = Array.from({ length: n }, (_, i) => `<text x="${x(i)}" y="${H - 12}" text-anchor="middle" font-size="11" fill="#8a9a98">W${i + 1}</text>`).join("");
   $("#chart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" font-family="Inter, system-ui">${grid}${ticks}${lines}</svg>

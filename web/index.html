@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
+  <div class="aurora" aria-hidden="true"></div>
   <header class="topbar">
     <div class="brand">
       <a href="/" class="logo">CL</a>
@@ -21,8 +22,8 @@
       <span class="chip" id="chip-date">day: …</span>
     </div>
     <div class="actions">
-      <button id="btn-next" class="primary">Next invoice ▸</button>
-      <button id="btn-ff" title="The ground-truth clerk answers escalations">Fast-forward 2 weeks ⏩</button>
+      <button id="btn-next" class="primary"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M5 3l6 5-6 5z" fill="currentColor"/></svg>Next invoice</button>
+      <button id="btn-ff" title="The ground-truth clerk answers escalations"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 3l6 5-6 5zM8 3l6 5-6 5z" fill="currentColor"/></svg>Fast-forward 2 weeks</button>
       <select id="sel-memory" title="Memory backend for a fresh run">
         <option value="hindsight">Hindsight</option>
         <option value="local">Local (offline)</option>
@@ -54,11 +55,16 @@
 
     <section class="panel case" id="case">
       <div class="empty">
-        <h2>Watch the agent learn.</h2>
-        <p>Press <b>Next invoice</b>. On day 1 the agent knows nothing, so it sends every
-          exception to you. Each decision you make is stored in Hindsight. Fast-forward a few
-          weeks and it resolves the recurring ones itself, citing the past decisions it relied on.
-          It still escalates anything new, contradictory, stale or drifting.</p>
+        <canvas id="empty-helix" aria-hidden="true"></canvas>
+        <div class="empty-copy">
+          <p class="eyebrow">Day 1 · memory is empty</p>
+          <h2>Watch the agent <span class="grad">learn.</span></h2>
+          <p>On day 1 it knows nothing and sends you every exception. Each decision you make, with your
+            reason, is stored in Hindsight. Fast-forward a few weeks and it resolves the repeats itself,
+            citing the decisions it relied on. It still asks about anything new, contradictory, outdated
+            or drifting.</p>
+          <button class="primary" onclick="document.querySelector('#btn-next').click()">Process the first invoice</button>
+        </div>
       </div>
     </section>
 
@@ -73,6 +79,7 @@
       <div id="eval"></div>
     </aside>
   </main>
+  <script src="/static/helix.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

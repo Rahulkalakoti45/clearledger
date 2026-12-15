@@ -17,6 +17,10 @@ from clearledger.domain.models import Invoice, Resolution
 from clearledger.memory.base import MemoryStore
 
 
+class IntakeError(ValueError):
+    """An uploaded invoice cannot be matched to our books (unknown vendor or PO)."""
+
+
 @dataclass
 class Simulation:
     world: World
@@ -36,14 +40,63 @@ class Simulation:
         self.cursor = 0
         self.cases: list[CaseFile] = []
         self._learned_contracts: set[tuple[str, int]] = set()
+        self._consumed: set[str] = set()  # queued invoices that arrived early by upload
+        self._uploads = 0
 
     @property
     def done(self) -> bool:
+        self._skip_consumed()
         return self.cursor >= len(self.world.invoices)
+
+    def _skip_consumed(self) -> None:
+        while (
+            self.cursor < len(self.world.invoices)
+            and self.world.invoices[self.cursor].id in self._consumed
+        ):
+            self.cursor += 1
+
+    def upcoming(self, limit: int = 8) -> list[Invoice]:
+        """Invoices still in the mailroom, for sample downloads."""
+        queue = self.world.invoices[self.cursor :]
+        return [inv for inv in queue if inv.id not in self._consumed][:limit]
+
+    def ingest(self, invoice: Invoice, read_by: str) -> CaseFile:
+        """Process an invoice that arrived as an uploaded document.
+
+        If it is one still waiting in the queue, it is taken out of the queue (it simply
+        arrived early). Anything else gets a fresh id; uploading the same invoice twice is
+        caught by the duplicate check like any resubmission.
+        """
+        if invoice.vendor_id not in self.books.vendors:
+            raise IntakeError(f"Vendor {invoice.vendor_id} is not on the vendor master.")
+        if invoice.po_number not in self.books.purchase_orders:
+            raise IntakeError(
+                f"Purchase order {invoice.po_number} is not in our books; "
+                "the invoice needs a PO before it can be matched."
+            )
+        queued = next(
+            (
+                q
+                for q in self.upcoming(limit=len(self.world.invoices))
+                if q.vendor_id == invoice.vendor_id and q.invoice_number == invoice.invoice_number
+            ),
+            None,
+        )
+        self._uploads += 1
+        if queued is not None:
+            self._consumed.add(queued.id)
+            invoice = invoice.model_copy(update={"id": queued.id})
+        else:
+            invoice = invoice.model_copy(update={"id": f"UPLOAD-{self._uploads}-{invoice.id}"})
+        self._learn_new_contracts(invoice.invoice_date)
+        case = self.agent.process(invoice)
+        case.read_by = read_by
+        self.cases.append(case)
+        return case
 
     def step(self, *, autopilot: bool) -> CaseFile | None:
         """Process the next invoice. With `autopilot`, the ground truth answers escalations."""
-        if self.done:
+        if self.done:  # also skips invoices that already arrived by upload
             return None
         invoice = self.world.invoices[self.cursor]
         self.cursor += 1

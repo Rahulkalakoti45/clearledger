@@ -10,16 +10,18 @@ import logging
 import threading
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from clearledger.agent.dossier import build_dossier
 from clearledger.agent.service import CaseStatus
 from clearledger.api.views import case_detail, case_summary
 from clearledger.config import Settings, build_memory
-from clearledger.data.documents import render_invoice_text
+from clearledger.data.documents import overcharged_copy, render_invoice_text
 from clearledger.data.generator import World, generate_world
+from clearledger.data.pdf import pdf_to_text, text_to_pdf
 from clearledger.domain.models import Invoice, Resolution
 from clearledger.llm.extract import (
     ExtractionError,
@@ -27,12 +29,13 @@ from clearledger.llm.extract import (
     draft_to_invoice,
     extract_invoice,
 )
-from clearledger.simulation.session import Simulation
+from clearledger.simulation.session import IntakeError, Simulation
 
 log = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parents[3]
 WEB_DIR = ROOT / "web"
 EVAL_RESULTS = ROOT / "eval" / "results" / "results.json"
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 
 
 class StepRequest(BaseModel):
@@ -190,6 +193,99 @@ def eval_results() -> list[dict]:
     if not EVAL_RESULTS.exists():
         return []
     return json.loads(EVAL_RESULTS.read_text())
+
+
+@app.get("/api/health")
+def health() -> dict:
+    """Liveness for the hosting platform; does not touch memory or the LLM."""
+    return {"ok": True}
+
+
+@app.get("/api/samples")
+def samples() -> list[dict]:
+    """Invoices still in the mailroom, downloadable as PDFs to try the upload flow."""
+    wb = bench()
+    out = []
+    for inv in wb.sim.upcoming(limit=8):
+        expected = [k.split(":")[-1] for k in wb.world.truth if k.startswith(inv.id + ":")]
+        out.append(
+            {
+                "invoice_id": inv.id,
+                "invoice_number": inv.invoice_number,
+                "vendor": wb.sim.books.vendor(inv.vendor_id).name,
+                "date": inv.invoice_date.isoformat(),
+                "total": inv.total,
+                "hint": ", ".join(expected) or "clean",
+            }
+        )
+    return out
+
+
+@app.get("/api/samples/{invoice_id}.pdf")
+def sample_pdf(invoice_id: str, overcharge: bool = False) -> Response:
+    """A queued invoice as a PDF; `overcharge=true` raises every rate by 3% (demo aid)."""
+    wb = bench()
+    inv = next((i for i in wb.world.invoices if i.id == invoice_id), None)
+    if inv is None:
+        raise HTTPException(404, "unknown sample")
+    if overcharge:
+        inv = overcharged_copy(inv)
+    pdf = text_to_pdf(render_invoice_text(inv, wb.sim.books.vendor(inv.vendor_id)))
+    name = inv.invoice_number.replace("/", "-") + ("-plus3pct" if overcharge else "")
+    return Response(
+        pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{name}.pdf"'},
+    )
+
+
+@app.post("/api/invoices/upload")
+async def upload_invoice(request: Request) -> dict:
+    """Upload a PDF or text invoice: read (LLM or parser) -> match -> recall -> decide."""
+    body = await request.body()
+    if not body:
+        raise HTTPException(400, "empty upload")
+    if len(body) > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, "invoice files are limited to 5 MB")
+    wb = bench()
+    try:
+        text = pdf_to_text(body) if body[:5] == b"%PDF-" else body.decode("utf-8")
+    except Exception as err:  # noqa: BLE001
+        raise HTTPException(422, f"could not read the file: {err}") from err
+    if not text.strip():
+        raise HTTPException(422, "no text found; a scanned image needs OCR - send to manual entry")
+    with wb.lock:
+        try:
+            draft, method = extract_invoice(text, wb.extractor)
+            invoice = draft_to_invoice(draft, wb.sim.books, invoice_id="upload")
+            case = wb.sim.ingest(invoice, read_by=method)
+        except (ExtractionError, IntakeError) as err:
+            raise HTTPException(422, f"needs manual entry: {err}") from err
+    return case_detail(case, wb.sim.books) | {"extracted_text": text[:4000]}
+
+
+@app.get("/api/vendors/{vendor_id}/dossier")
+def vendor_dossier(vendor_id: str) -> dict:
+    wb = bench()
+    if vendor_id not in wb.sim.books.vendors:
+        raise HTTPException(404, "unknown vendor")
+    as_of = max((c.invoice.invoice_date for c in wb.sim.cases), default=wb.world.start)
+    try:
+        return build_dossier(wb.sim.memory, wb.sim.books, vendor_id, as_of)
+    except Exception as err:  # noqa: BLE001
+        raise HTTPException(502, f"memory unavailable: {err}") from err
+
+
+@app.get("/api/vendors/{vendor_id}/playbook")
+def vendor_playbook(vendor_id: str) -> dict:
+    wb = bench()
+    if vendor_id not in wb.sim.books.vendors:
+        raise HTTPException(404, "unknown vendor")
+    vendor = wb.sim.books.vendor(vendor_id)
+    try:
+        return {"text": wb.sim.memory.playbook(vendor_id=vendor_id, vendor_name=vendor.name).text}
+    except Exception as err:  # noqa: BLE001
+        raise HTTPException(502, f"memory unavailable: {err}") from err
 
 
 @app.get("/")

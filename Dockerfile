@@ -1,4 +1,5 @@
 FROM python:3.12-slim
+ENV PYTHONUNBUFFERED=1
 WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY src ./src
@@ -6,4 +7,5 @@ RUN pip install --no-cache-dir -e .
 COPY web ./web
 COPY eval ./eval
 EXPOSE 8000
-CMD ["clearledger", "serve", "--port", "8000"]
+# Hosting platforms (Render, Railway, Fly) pass the port in $PORT.
+CMD ["sh", "-c", "clearledger serve --port ${PORT:-8000}"]

@@ -1,0 +1,23 @@
+# One-click deploy on Render: New > Blueprint > pick this repo.
+# Secrets are marked sync: false, so Render asks for them in the dashboard; they are never committed.
+services:
+  - type: web
+    name: clearledger
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: CLEARLEDGER_MEMORY
+        value: hindsight
+      - key: CLEARLEDGER_BANK
+        value: clearledger-demo
+      - key: CLEARLEDGER_SEED
+        value: "7"
+      - key: HINDSIGHT_URL
+        sync: false   # your Hindsight Cloud API URL
+      - key: HINDSIGHT_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false   # optional: without it invoices are read by the deterministic parser
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-120b

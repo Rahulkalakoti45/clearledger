@@ -54,6 +54,22 @@ The results hold across random seeds (7, 11 and 23: 64-69% automation, 0 wrong d
 * **The agent never releases payments.** An auto-resolved exception only clears the
   invoice for the normal payment-release approval.
 
+### Try it with a real document
+
+Click **Upload invoice** in the workbench and drop a PDF. It is read (Groq, or the parser),
+matched against the PO, goods receipt and contract, checked against Hindsight memory as of
+the invoice date, and decided, in one pass. No invoice to hand? Download one from the
+mailroom list in the same dialog, edit it (raise a rate, add freight) and drop it back: the
+change is caught. Upload the same invoice twice and the second copy is blocked as a duplicate.
+
+### Vendor dossier: the memory, made visible
+
+Click a vendor name. The dossier is rebuilt live from Hindsight `recall`: every decision
+remembered for that vendor as a timeline (agent decisions ringed, decisions under an
+outdated contract faded), which exception types the agent now handles on its own, the
+human reason it is imitating, and the contract history. Beside it, a **playbook** kept by
+a Hindsight **mental model** per vendor, refreshed from the bank each time it is opened.
+
 Details: [docs/architecture.md](docs/architecture.md) · How Hindsight is used:
 [docs/hindsight-usage.md](docs/hindsight-usage.md) · Demo script:
 [docs/demo-script.md](docs/demo-script.md)
@@ -73,12 +89,15 @@ Details: [docs/architecture.md](docs/architecture.md) · How Hindsight is used:
 | Clerk overrides a decision | Same `document_id`, so the memory is replaced, not duplicated |
 | Hindsight unreachable | Escalate as `MEMORY_DOWN`; AP keeps working |
 | LLM returns bad JSON or wrong totals | Retry with the error fed back, then parser, then manual entry |
+| Uploaded invoice for an unknown PO or vendor | Rejected to manual entry with the reason; nothing is guessed |
+| Scanned image PDF with no text layer | Rejected to manual entry (OCR is out of scope) |
+| Same document uploaded twice | Second copy `BLOCK`ed as a duplicate |
 
 ## Run it
 
 ```bash
 pip install -e ".[dev]"
-make test                      # 33 tests, offline
+make test                      # 44 tests, offline
 make eval                      # 90-day replay with the offline memory double
 ```
 
@@ -92,6 +111,8 @@ clearledger serve
 clearledger eval --memory hindsight --modes clearledger
 ```
 
+Live deployment (Render + Hindsight Cloud, one blueprint): [docs/deploy.md](docs/deploy.md).
+
 > Hindsight runs its own LLM for fact extraction. Groq's free tier (8k tokens/min) is too
 > small for it. Use Hindsight Cloud or a paid key. `GROQ_API_KEY` for invoice reading is
 > optional; without it the deterministic parser reads the documents.
@@ -103,9 +124,9 @@ src/clearledger/
   domain/       models (Invoice, PO, GRN, Contract), time-aware Books
   matching/     deterministic 3-way match + GST checks
   memory/       MemoryStore port; Hindsight adapter, offline double, null; record format
-  agent/        precedent analysis, guardrail policy, ApAgent service
+  agent/        precedent analysis, guardrail policy, ApAgent service, vendor dossier
   llm/          Groq invoice extraction with validation, retries, fallback
-  data/         synthetic 90-day world with ground truth; invoice text rendering
+  data/         synthetic 90-day world with ground truth; invoice text and PDF rendering
   simulation/   replays the world through the agent (eval and demo share it)
   eval/         three-agent replay, metrics, SVG learning curve
   api/          FastAPI: landing page (/), workbench (/app), JSON API (/api)

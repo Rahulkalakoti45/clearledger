@@ -148,6 +148,37 @@ class HindsightMemory:
                 cited.append(m.id)
         return Reflection(text=response.text or "", cited_ids=tuple(cited))
 
+    def playbook(self, *, vendor_id: str, vendor_name: str) -> Reflection:
+        """Per-vendor Hindsight mental model, created on first use and refreshed on demand.
+
+        A mental model is a curated summary Hindsight keeps up to date from the bank, so the
+        playbook grows with every retained decision. If it has not been computed yet, fall
+        back to a live `reflect` with the same question.
+        """
+        mm_id = f"playbook-{vendor_id.lower()}"
+        question = (
+            f"Write the accounts-payable playbook for {vendor_name}: for each kind of invoice "
+            "exception, how is it normally resolved, why, under which contract version, what "
+            "has changed over time, and what should a new clerk watch out for? Cite dates."
+        )
+        try:
+            try:
+                self._client.refresh_mental_model(self.bank_id, mm_id)
+            except Exception:  # noqa: BLE001 - not created yet
+                self._client.create_mental_model(
+                    self.bank_id,
+                    name=f"AP playbook: {vendor_name}",
+                    source_query=question,
+                    tags=[f"vendor:{vendor_id}"],
+                    id=mm_id,
+                )
+            model = self._client.get_mental_model(self.bank_id, mm_id, detail="content")
+            if getattr(model, "content", None):
+                return Reflection(text=model.content)
+        except Exception as err:  # noqa: BLE001
+            log.info("mental model unavailable for %s, using reflect: %s", vendor_id, err)
+        return self.reflect(query=question, tags=[f"vendor:{vendor_id}"])
+
     def reset(self) -> None:
         try:
             self._client.delete_bank(self.bank_id)

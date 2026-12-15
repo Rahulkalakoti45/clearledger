@@ -64,5 +64,28 @@ class LocalMemory:
         lines = "\n".join(f"- {h.text}" for h in hits[-8:])
         return Reflection(text=f"Recent memories:\n{lines}", cited_ids=tuple(h.id for h in hits))
 
+    def playbook(self, *, vendor_id: str, vendor_name: str) -> Reflection:
+        """Deterministic stand-in for a Hindsight mental model: group decisions by type."""
+        from collections import Counter, defaultdict
+
+        groups: dict[str, list[MemoryHit]] = defaultdict(list)
+        for hit, _ in sorted(self._docs.values(), key=lambda pair: pair[1]):
+            if f"vendor:{vendor_id}" in hit.tags and hit.metadata.get("kind") == "resolution":
+                groups[hit.metadata["exception_type"]].append(hit)
+        if not groups:
+            return Reflection(text=f"Nothing has been learned about {vendor_name} yet.")
+        lines = [f"{vendor_name}: how AP handles this vendor (offline summary)"]
+        for etype, hits in groups.items():
+            outcomes = Counter(h.metadata["resolution"] for h in hits)
+            latest = hits[-1].metadata
+            mix = ", ".join(f"{n} {r.lower()}" for r, n in outcomes.most_common())
+            lines.append(
+                f"- {etype.replace('_', ' ').lower()}: {len(hits)} decisions ({mix}). Latest "
+                f"({latest['decided_on']}, {latest['decided_by']}): {latest['note']}"
+            )
+        return Reflection(
+            text="\n".join(lines), cited_ids=tuple(h.id for g in groups.values() for h in g)
+        )
+
     def reset(self) -> None:
         self._docs.clear()

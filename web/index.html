@@ -24,6 +24,7 @@
     <div class="actions">
       <button id="btn-next" class="primary"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M5 3l6 5-6 5z" fill="currentColor"/></svg>Next invoice</button>
       <button id="btn-ff" title="The ground-truth clerk answers escalations"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 3l6 5-6 5zM8 3l6 5-6 5z" fill="currentColor"/></svg>Fast-forward 2 weeks</button>
+      <button id="btn-upload" class="upload-btn"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M8 11V2M4.5 5.5L8 2l3.5 3.5M2.5 10.5v3h11v-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Upload invoice</button>
       <select id="sel-memory" title="Memory backend for a fresh run">
         <option value="hindsight">Hindsight</option>
         <option value="local">Local (offline)</option>
@@ -70,7 +71,7 @@
 
     <aside class="panel memory">
       <div class="panel-head"><h2>Ask the memory</h2><span class="muted">Hindsight reflect</span></div>
-      <select id="ask-vendor"></select>
+      <div class="vendor-row"><select id="ask-vendor"></select><button id="btn-dossier" title="Everything memory knows about this vendor">Dossier</button></div>
       <textarea id="ask-q" rows="2">What have we learned about this vendor's billing, and what should a new clerk watch out for?</textarea>
       <button id="btn-ask">Ask</button>
       <div id="ask-a" class="answer muted">Answers cite what the AP team actually decided.</div>
@@ -79,6 +80,29 @@
       <div id="eval"></div>
     </aside>
   </main>
+  <div id="upload" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="up-title">
+    <div class="modal-card">
+      <button class="modal-x" aria-label="Close">×</button>
+      <p class="eyebrow">Real document in · decision out</p>
+      <h2 id="up-title">Drop an invoice</h2>
+      <label class="drop" id="drop">
+        <input type="file" id="file" accept=".pdf,.txt,application/pdf,text/plain" hidden />
+        <svg viewBox="0 0 24 24" width="34" height="34"><path d="M12 16V4M7 9l5-5 5 5M4 15v5h16v-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <b>Drop a PDF or text invoice here</b><span class="muted">or click to choose · max 5 MB</span>
+      </label>
+      <ol class="pipeline" id="pipeline">
+        <li data-s="read"><i></i><b>Read</b><span>LLM extraction, arithmetic checked</span></li>
+        <li data-s="match"><i></i><b>Match</b><span>PO, goods receipt, contract, GST</span></li>
+        <li data-s="recall"><i></i><b>Recall</b><span>Hindsight: past decisions as of that day</span></li>
+        <li data-s="decide"><i></i><b>Decide</b><span>Guardrails, then resolve or escalate</span></li>
+      </ol>
+      <p class="up-error hidden" id="up-error"></p>
+      <div class="samples">
+        <div class="samples-head"><b>No invoice handy?</b><span class="muted">Download one from the mailroom, edit it if you like (raise a rate, add freight), and drop it back.</span></div>
+        <ul id="samples"></ul>
+      </div>
+    </div>
+  </div>
   <script src="/static/helix.js"></script>
   <script src="/static/app.js"></script>
 </body>

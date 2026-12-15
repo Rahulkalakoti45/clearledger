@@ -92,3 +92,44 @@ def test_reflect_returns_text_and_citations():
     reflection = HindsightMemory(FakeClient(), "bank").reflect(query="q", tags=["vendor:V01"])
     assert reflection.text == "They bill freight."
     assert reflection.cited_ids == ("m1",)
+
+
+class MentalModelClient(FakeClient):
+    """Mental model does not exist until created; then it has content."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.created = False
+
+    def refresh_mental_model(self, bank_id, mm_id):
+        self.calls.append(("refresh_mental_model", (bank_id, mm_id), {}))
+        if not self.created:
+            raise RuntimeError("404 not found")
+
+    def create_mental_model(self, bank_id, **kwargs):
+        self.calls.append(("create_mental_model", (bank_id,), kwargs))
+        self.created = True
+
+    def get_mental_model(self, bank_id, mm_id, detail=None):
+        return SimpleNamespace(content="Venkateswara: dispute freight since contract v2.")
+
+
+def test_playbook_creates_a_vendor_scoped_mental_model_once_then_refreshes():
+    client = MentalModelClient()
+    memory = HindsightMemory(client, "bank")
+    first = memory.playbook(vendor_id="V01", vendor_name="Sri Venkateswara Packaging")
+    assert "contract v2" in first.text
+    [create] = [c for c in client.calls if c[0] == "create_mental_model"]
+    assert create[2]["id"] == "playbook-v01"
+    assert create[2]["tags"] == ["vendor:V01"]
+
+    memory.playbook(vendor_id="V01", vendor_name="Sri Venkateswara Packaging")
+    assert [c[0] for c in client.calls].count("create_mental_model") == 1
+
+
+def test_playbook_falls_back_to_reflect_when_mental_models_fail():
+    client = FakeClient()  # every mental-model call returns None: no content
+    text = HindsightMemory(client, "bank").playbook(vendor_id="V01", vendor_name="X").text
+    assert text == "They bill freight."
+    reflect = [c for c in client.calls if c[0] == "reflect"][-1]
+    assert reflect[2]["tags"] == ["vendor:V01"]

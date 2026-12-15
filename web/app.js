@@ -33,7 +33,7 @@ async function api(path, body) {
 }
 
 function busy(on) {
-  for (const id of ["#btn-next", "#btn-ff", "#btn-reset"]) $(id).disabled = on;
+  for (const id of ["#btn-next", "#btn-ff", "#btn-reset", "#btn-upload"]) $(id).disabled = on;
 }
 
 async function refresh() {
@@ -97,7 +97,7 @@ function caseHtml(c) {
     : `<div class="exc"><div class="verdict AUTO_RESOLVED"><b>Clean three-way match: goes straight to payment release.</b></div></div>`;
   return `
     <div class="case-head">
-      <div><h2>${esc(c.vendor)}</h2>
+      <div><h2><a href="#" class="to-dossier" data-vendor="${esc(c.vendor_id)}" title="Open vendor dossier">${esc(c.vendor)}</a></h2>
         <div class="meta">Invoice ${esc(c.invoice_number)} · ${c.date} · ${esc(c.po_number)} · GSTIN ${esc(c.gstin)} · contract v${c.contract_version}
         · read by <b>${esc(c.read_by)}</b></div></div>
       <div><div class="total">${rs(c.total)}</div><div class="muted">freight ${rs(c.freight)} · GST ${rs(c.tax)}</div></div>
@@ -156,6 +156,7 @@ function exceptionHtml(c, e) {
 }
 
 function wireCase(c) {
+  for (const a of document.querySelectorAll(".to-dossier")) a.onclick = (ev) => { ev.preventDefault(); openDossier(a.dataset.vendor); };
   for (const box of document.querySelectorAll(".decide")) {
     for (const btn of box.querySelectorAll("button")) {
       btn.onclick = async () => {
@@ -210,6 +211,119 @@ async function renderEval() {
     </tbody></table>
     <p class="muted">Same 90 days of invoices. Naive memory copies the majority and gets caught by a contract change and by price creep. ClearLedger notices both.</p>`;
 }
+
+/* ---------- upload: real document -> read -> match -> recall -> decide ---------- */
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function openUpload() {
+  $("#upload").classList.remove("hidden");
+  setStage(null);
+  $("#up-error").classList.add("hidden");
+  const samples = await api("/api/samples").catch(() => []);
+  $("#samples").innerHTML = samples.map((s) => `
+    <li><a href="/api/samples/${encodeURIComponent(s.invoice_id)}.pdf" download>
+      <svg viewBox="0 0 16 16" width="13" height="13"><path d="M8 2v8M4.5 6.5L8 10l3.5-3.5M2.5 13.5h11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      <b>${esc(s.vendor)}</b></a><span class="muted">${esc(s.invoice_number)} · ${rs(s.total)}</span>
+      <span class="hint ${s.hint === "clean" ? "" : "has"}">${esc(s.hint.replaceAll("_", " ").toLowerCase())}</span>
+      <a class="tamper" href="/api/samples/${encodeURIComponent(s.invoice_id)}.pdf?overcharge=true" download title="Same invoice with every rate raised 3%, GST and totals recomputed">+3% copy</a></li>`).join("")
+    || `<li class="muted">The mailroom is empty: every invoice has been processed.</li>`;
+}
+
+function setStage(name, state = "run") {
+  const order = ["read", "match", "recall", "decide"];
+  const at = order.indexOf(name);
+  document.querySelectorAll("#pipeline li").forEach((li, i) => {
+    li.className = name === null ? "" : i < at ? "ok" : i === at ? state : "";
+  });
+}
+
+async function uploadFile(file) {
+  if (!file) return;
+  $("#up-error").classList.add("hidden");
+  $("#drop").classList.add("busy");
+  setStage("read");
+  const call = fetch("/api/invoices/upload", { method: "POST", body: file })
+    .then(async (r) => ({ ok: r.ok, body: await r.json().catch(() => ({})) }));
+  // the server does all four steps in one call; walk the pipeline so people see them
+  for (const s of ["match", "recall", "decide"]) { await sleep(520); setStage(s); }
+  const res = await call;
+  $("#drop").classList.remove("busy");
+  if (!res.ok) {
+    setStage("read", "fail");
+    $("#up-error").textContent = res.body.detail || "Upload failed";
+    $("#up-error").classList.remove("hidden");
+    return;
+  }
+  setStage("done");
+  document.querySelectorAll("#pipeline li").forEach((li) => (li.className = "ok"));
+  await sleep(450);
+  $("#upload").classList.add("hidden");
+  await refresh();
+  selected = res.body.invoice_id;
+  renderInbox();
+  $("#case").innerHTML = caseHtml(res.body).replace('<div class="case-head">',
+    `<div class="uploaded-banner">Uploaded document · read by <b>${esc(res.body.read_by)}</b> · matched, recalled and decided in one pass</div><div class="case-head">`);
+  wireCase(res.body);
+}
+
+$("#btn-upload").onclick = openUpload;
+$("#upload").onclick = (ev) => { if (ev.target.id === "upload" || ev.target.classList.contains("modal-x")) $("#upload").classList.add("hidden"); };
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") $("#upload").classList.add("hidden"); });
+$("#file").onchange = (ev) => uploadFile(ev.target.files[0]);
+$("#drop").ondragover = (ev) => { ev.preventDefault(); $("#drop").classList.add("over"); };
+$("#drop").ondragleave = () => $("#drop").classList.remove("over");
+$("#drop").ondrop = (ev) => { ev.preventDefault(); $("#drop").classList.remove("over"); uploadFile(ev.dataTransfer.files[0]); };
+
+/* ---------- vendor dossier: what memory knows, built from recall + mental model ---------- */
+const OUTCOME_CLASS = { APPROVE: "ok", HOLD: "hold", DISPUTE: "bad", BLOCK: "bad" };
+
+async function openDossier(vendorId) {
+  selected = null; renderInbox();
+  $("#ask-vendor").value = vendorId;
+  $("#case").innerHTML = `<div class="dossier loading"><p class="muted">Recalling everything about this vendor…</p></div>`;
+  let d;
+  try { d = await api(`/api/vendors/${encodeURIComponent(vendorId)}/dossier`); }
+  catch (err) { $("#case").innerHTML = `<div class="dossier"><p class="up-error">${esc(err.message)}</p></div>`; return; }
+  const t = d.totals;
+  const types = d.types.map((ty) => `
+    <div class="dtype">
+      <div class="dtype-head">
+        <div><b>${esc(ty.exception_type.replaceAll("_", " ").toLowerCase())}</b>
+          <span class="muted">${ty.count} decisions</span></div>
+        <span class="status ${ty.status}">${ty.status === "autonomous" ? "✦ agent handles this" : "still learning"}</span>
+      </div>
+      <div class="share"><div style="width:${pct(ty.agent_share)}"></div></div>
+      <div class="muted small">${pct(ty.agent_share)} decided by the agent · ${Object.entries(ty.outcomes).map(([k, v]) => `${v} ${k.toLowerCase()}`).join(" · ")}</div>
+      <div class="dots">${ty.decisions.map((x, i) => `<span class="dot ${OUTCOME_CLASS[x.resolution]} ${x.decided_by === "ClearLedger agent" ? "agent" : "human"} ${x.stale ? "stale" : ""}" style="animation-delay:${i * 18}ms"
+        title="${esc(`${x.date} · ${x.invoice_number} · ${x.resolution} by ${x.decided_by}${x.variance_pct != null ? ` · ${x.variance_pct.toFixed(2)}%` : ""} · contract v${x.contract_version}${x.stale ? " (outdated)" : ""}\n${x.note}`)}"></span>`).join("")}</div>
+      ${ty.habit ? `<blockquote>“${esc(ty.habit)}”<cite>the latest human reason the agent imitates</cite></blockquote>` : ""}
+    </div>`).join("");
+  const contracts = d.contracts.map((c) => `<li><b>v${c.version}</b> from ${c.effective_from}${c.freight_included ? " · freight included" : ""}<div class="muted small">${esc(c.notes)}</div></li>`).join("");
+  $("#case").innerHTML = `
+    <div class="dossier">
+      <p class="eyebrow">Vendor dossier · as of ${d.as_of}</p>
+      <div class="case-head"><div><h2>${esc(d.vendor.name)}</h2>
+        <div class="meta">GSTIN ${esc(d.vendor.gstin)} · ${esc(d.vendor.state)} · ${esc(d.vendor.category)} · built live from Hindsight recall, nothing cached</div></div></div>
+      <div class="dstats">
+        <div><span>${t.decisions}</span><label>decisions remembered</label></div>
+        <div><span>${t.decisions ? pct(t.by_agent / t.decisions) : "0%"}</span><label>made by the agent</label></div>
+        <div><span>${rs(t.rupees_at_risk)}</span><label>variance reviewed</label></div>
+        <div><span>${t.clerks.length}</span><label>clerks taught it</label></div>
+      </div>
+      ${d.types.length ? `<div class="legend small muted"><span class="dot ok"></span>approve <span class="dot hold"></span>hold <span class="dot bad"></span>dispute/block <span class="dot ok agent"></span>agent (ringed) <span class="dot ok stale"></span>outdated contract</div>${types}`
+        : `<p class="muted">Nothing remembered yet. Process some of this vendor's invoices first.</p>`}
+      <div class="dgrid">
+        <div><h3>Contract history</h3><ul class="contracts">${contracts || "<li class='muted'>No contract yet</li>"}</ul></div>
+        <div><h3>Playbook <span class="muted small">Hindsight mental model</span></h3><div id="playbook" class="answer thinking">Asking Hindsight for the playbook…</div></div>
+      </div>
+    </div>`;
+  api(`/api/vendors/${encodeURIComponent(vendorId)}/playbook`)
+    .then((r) => { $("#playbook").textContent = r.text; })
+    .catch((err) => { $("#playbook").textContent = err.message; })
+    .finally(() => $("#playbook")?.classList.remove("thinking"));
+}
+
+$("#btn-dossier").onclick = () => openDossier($("#ask-vendor").value);
 
 $("#btn-next").onclick = () => step(1, false);
 $("#btn-ff").onclick = () => step(28, true);

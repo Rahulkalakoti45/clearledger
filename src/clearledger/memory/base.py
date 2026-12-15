@@ -56,6 +56,10 @@ class MemoryStore(Protocol):
 
     def reflect(self, *, query: str, tags: list[str]) -> Reflection: ...
 
+    def playbook(self, *, vendor_id: str, vendor_name: str) -> Reflection:
+        """A living, self-updating summary of how AP handles this vendor."""
+        ...
+
     def reset(self) -> None: ...
 
 
@@ -72,6 +76,9 @@ class NullMemory:
 
     def reflect(self, **_: object) -> Reflection:
         return Reflection(text="No memory is configured, so there is nothing to reflect on.")
+
+    def playbook(self, **_: object) -> Reflection:
+        return Reflection(text="No memory is configured, so nothing has been learned.")
 
     def reset(self) -> None:
         return None

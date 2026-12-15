@@ -62,6 +62,18 @@ These are Hindsight's consolidated beliefs, for example "Godavari rounds per-lit
 up to the next rupee and AP accepts it". They are shown next to each case, so a judge can
 watch the agent's picture of a vendor form over time.
 
+## Mental models: a living playbook per vendor
+
+Opening a vendor dossier calls `refresh_mental_model` on `playbook-<vendor>`, creating it
+with `create_mental_model` on first use: a source query ("write the AP playbook for this
+vendor: how each exception type is resolved, why, under which contract, what changed")
+scoped by `tags=["vendor:<id>"]`. Hindsight keeps the model's content current as new
+decisions are retained, so the playbook is never written by hand and never goes stale. If
+the model is not ready, the adapter falls back to `reflect` with the same question.
+
+The dossier beside it is built from a single `recall` with the vendor tag and
+`query_timestamp` set to the current day. Wipe the bank and both are empty again.
+
 ## reflect: ask the memory
 
 The "Ask the memory" panel calls `reflect` with the vendor tag. Mission, disposition and

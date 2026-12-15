@@ -1,4 +1,4 @@
-# Demo script (about 3 minutes)
+# Demo script (about 3½ minutes)
 
 **Set-up:** `docker compose up` (or `clearledger serve` against Hindsight Cloud). Reset with
 memory set to "Hindsight". Have the README results table open in a second tab.
@@ -29,13 +29,22 @@ Fast-forward to early November. Open the Venkateswara freight exception. Fourtee
 approvals are struck through: "decided under contract v1; v2 is now in force". The agent
 escalates. "A plain memory would have paid ₹4,085 of freight we no longer owe. That is
 the difference between remembering and learning."
-Optionally show a Kaveri Steel invoice with the `DRIFT` flag (price creep).
+Click the vendor name to open its **dossier**: fourteen faded green squares (approvals
+under v1), then red ones (disputes under v2). "This page is built live from Hindsight. The
+playbook on the right is a Hindsight mental model that rewrites itself as AP decides."
 
-## 2:20 Proof (30 s)
+## 2:20 A real document, live (30 s)
+Click **Upload invoice**. Download the **+3% copy** of a Godavari sample from the mailroom list
+(every rate raised 3%, GST and totals recomputed, as a vendor would), open it to show it is a
+plain PDF, and drop it in. Watch Read → Match → Recall → Decide. The agent
+escalates as `OUTSIDE_LEARNED_RANGE`: "it approves rounding, not a 3% overcharge." Drop the
+same file again: blocked as a duplicate.
+
+## 2:50 Proof (30 s)
 Show the replay panel or README table: 90 days, 114 exceptions. Stateless 4%. Naive
 memory 65% with ₹27,849 wrongly approved. ClearLedger 65% with zero errors and 14 clerk
 hours saved per 90 days for 8 vendors.
 
-## 2:50 Close (10 s)
+## 3:20 Close (10 s)
 "Every fix is learned once. Nothing is paid without a human. Next: Tally and Zoho
 connectors and GSTR-2B reconciliation."

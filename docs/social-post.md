@@ -1,7 +1,6 @@
 # Social posts
 
-Replace `https://clearledger-5nrg.onrender.com` once the site is deployed. Attach a 20–30 second screen clip of the story
-(or the learning-curve chart) for best reach.
+Attach a 20–30 second screen clip (the story, or a Band reply being learned) for best reach.
 
 ## LinkedIn
 
@@ -22,8 +21,10 @@ anything above what a human ever approved.
 Result over 90 days, 114 exceptions: 65% resolved without a human, 100% accurate, 0 wrong
 approvals, verified on Hindsight Cloud.
 
-Built with Hindsight (retain / recall / reflect / mental models), Groq gpt-oss-120b for invoice
-reading, FastAPI.
+Escalations land in a BAND room; the clerk replies there and the agent learns from it.
+
+Built with Hindsight (retain / recall / reflect / mental models), BAND, Groq gpt-oss-120b for
+invoice reading, FastAPI.
 
 Demo: https://clearledger-5nrg.onrender.com
 Code: github.com/Rahulkalakoti45/clearledger

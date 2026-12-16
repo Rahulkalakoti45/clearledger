@@ -1,0 +1,42 @@
+# Social posts
+
+Replace `<live link>` once the site is deployed. Attach a 20–30 second screen clip of the story
+(or the learning-curve chart) for best reach.
+
+## LinkedIn
+
+Accounts-payable clerks resolve the same invoice exceptions again and again: the 0.4% price
+difference that's always approved, the freight line the contract allows.
+
+For the #Hindsight hackathon I built ClearLedger, an AP agent that learns each exception from
+the team's own decisions (stored in Hindsight memory) and handles it alone the next time.
+
+The surprising part was that memory can be dangerous. A "copy what we did before" agent made
+12 wrong approvals (₹27,849) in a 90-day replay:
+• it kept approving freight after the contract changed
+• it approved a vendor's slow price creep forever
+
+ClearLedger marks precedents from an old contract as stale, detects drift, and escalates
+anything above what a human ever approved.
+
+Result over 90 days, 114 exceptions: 65% resolved without a human, 100% accurate, 0 wrong
+approvals, verified on Hindsight Cloud.
+
+Built with Hindsight (retain / recall / reflect / mental models), Groq gpt-oss-120b for invoice
+reading, FastAPI.
+
+Demo: <live link>
+Code: github.com/Rahulkalakoti45/clearledger
+
+#AIagents #AgentMemory #Fintech #AccountsPayable #Hackathon @Vectorize
+
+## X / Twitter
+
+Built an accounts-payable agent that learns every invoice exception once, using @vectorize_io
+Hindsight memory.
+
+Naive memory: 12 wrong approvals (₹27,849) in 90 days.
+ClearLedger: 65% automated, 0 wrong. It knows when a precedent went stale.
+
+<live link>
+github.com/Rahulkalakoti45/clearledger

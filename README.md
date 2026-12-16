@@ -139,6 +139,12 @@ Live deployment (Render + Hindsight Cloud, one blueprint): [docs/deploy.md](docs
 > small for it. Use Hindsight Cloud or a paid key. `GROQ_API_KEY` for invoice reading is
 > optional; without it the deterministic parser reads the documents.
 
+## Write-ups
+
+- [How Hindsight memory is used](docs/hindsight-usage.md)
+- [Article](docs/article.md) and [social posts](docs/social-post.md)
+- [Demo script](docs/demo-script.md), [video script](docs/video-script.md), [deploy guide](docs/deploy.md)
+
 ## Repository layout
 
 ```

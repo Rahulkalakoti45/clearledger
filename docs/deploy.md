@@ -23,7 +23,8 @@ parser, which handles the sample invoices but not arbitrary vendor layouts.
 
 1. Push this repo to GitHub.
 2. In Render: **New → Blueprint**, pick the repo. It reads `render.yaml`.
-3. Fill the three secrets it asks for: `HINDSIGHT_URL`, `HINDSIGHT_API_KEY`, `GROQ_API_KEY`.
+3. Fill the secrets it asks for: `HINDSIGHT_URL`, `HINDSIGHT_API_KEY`, `GROQ_API_KEY`, and
+   optionally `BAND_API_KEY` (escalations go to a Band room; see the README).
 4. Deploy. Health check: `GET /api/health`.
 
 The free plan sleeps after 15 minutes idle; the first request after that takes ~30 s.

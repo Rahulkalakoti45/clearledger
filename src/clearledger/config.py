@@ -18,6 +18,10 @@ class Settings:
     groq_model: str
     groq_base_url: str
     seed: int
+    band_api_key: str | None = None
+    band_url: str = "https://app.band.ai/api/v1/agent"
+    band_chat_id: str | None = None
+    band_human_id: str | None = None
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -30,6 +34,10 @@ class Settings:
             groq_model=os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"),
             groq_base_url=os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1"),
             seed=int(os.getenv("CLEARLEDGER_SEED", "7")),
+            band_api_key=os.getenv("BAND_API_KEY") or None,
+            band_url=os.getenv("BAND_API_URL", "https://app.band.ai/api/v1/agent"),
+            band_chat_id=os.getenv("BAND_CHAT_ID") or None,
+            band_human_id=os.getenv("BAND_HUMAN_ID") or None,
         )
 
 

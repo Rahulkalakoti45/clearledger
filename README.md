@@ -90,6 +90,36 @@ outdated contract faded), which exception types the agent now handles on its own
 human reason it is imitating, and the contract history. Beside it, a **playbook** kept by
 a Hindsight **mental model** per vendor, refreshed from the bank each time it is opened.
 
+### Band: the clerk answers from Band, the agent learns
+
+With `BAND_API_KEY` set, every escalation is also posted to a room in
+[BAND](https://www.band.ai) ("ClearLedger · AP escalations", created on first start, with
+the agent's owner invited). The clerk replies from Band desktop, and the decision goes
+through the same path as the workbench, into Hindsight (example, abridged):
+
+```
+ClearLedger  @priya #3 needs you: Sri Venkateswara Packaging, invoice SVP/26-27/431 (₹1,06,252).
+             freight charge: Freight ₹5,000 billed. Why I did not decide: all 14 past
+             approvals were made under contract v1, which has been replaced.
+             Reply: @clearledger approve #3 <reason>   (or hold / dispute / block)
+Priya        @clearledger dispute #3 contract v2 makes freight the vendor's cost
+ClearLedger  @priya #3 disputed: "contract v2 makes freight the vendor's cost". Learned and
+             stored in memory; the next time Sri Venkateswara Packaging has this exception
+             I can weigh your decision.
+```
+
+- A reply without a reason is refused (the reason is what the agent learns from); with one
+  open case the `#number` can be left out; unknown numbers and unclear replies get help.
+- Decisions made in the workbench close the Band ticket, so the room never shows stale work.
+- Messages are claimed (`processing`) and acknowledged (`processed`) on Band's message
+  lifecycle, so each reply is applied at most once.
+- If Band is unreachable or the key is wrong, the workbench works as before and the header
+  shows **Band · offline**.
+
+Set up: app.band.ai > **Agents** > **Connect remote agent** > copy the API key into
+`BAND_API_KEY`. Code: [src/clearledger/integrations/band.py](src/clearledger/integrations/band.py)
+(Band Agent REST API, no LLM needed).
+
 Details: [docs/architecture.md](docs/architecture.md) · How Hindsight is used:
 [docs/hindsight-usage.md](docs/hindsight-usage.md) · Demo script:
 [docs/demo-script.md](docs/demo-script.md)
@@ -119,7 +149,7 @@ Details: [docs/architecture.md](docs/architecture.md) · How Hindsight is used:
 
 ```bash
 pip install -e ".[dev]"
-make test                      # 49 tests, offline
+make test                      # 57 tests, offline
 make eval                      # 90-day replay with the offline memory double
 ```
 

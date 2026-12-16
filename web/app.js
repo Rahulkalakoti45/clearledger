@@ -36,12 +36,26 @@ function busy(on) {
   for (const id of ["#btn-next", "#btn-ff", "#btn-reset", "#btn-upload", "#btn-story"]) $(id).disabled = on;
 }
 
+function renderBand(band) {
+  const chip = $("#chip-band");
+  chip.hidden = !band;
+  if (!band) return;
+  const ok = band.status === "connected";
+  const open = band.open.length;
+  chip.textContent = ok ? (open ? `Band · ${open} waiting` : "Band · connected") : band.status === "starting" ? "Band · connecting" : "Band · offline";
+  chip.classList.toggle("on", ok);
+  chip.title = ok
+    ? `Escalations go to "${band.room}" in Band for ${band.human || "your team"}. Reply there with @${band.agent} approve #N <reason>. Sent ${band.sent}, learned ${band.learned}.`
+    : `Band: ${band.error || "starting"}. Escalations stay in the workbench.`;
+}
+
 async function refresh() {
   state = await api("/api/state");
   const mem = { hindsight: "Hindsight", local: "Offline memory", none: "No memory" }[state.memory] || state.memory;
   $("#chip-status").textContent = state.today ? `${mem} · day ${dayNumber(state.today)}` : `${mem} · not started`;
   $("#chip-status").classList.toggle("on", state.memory === "hindsight");
   $("#chip-status").title = `Memory: ${state.memory} · reader: ${state.llm || "deterministic parser"}` + (state.today ? ` · ${state.today}` : "");
+  renderBand(state.band);
   tween("#k-processed", state.processed, (v) => `${Math.round(v)} / ${state.total}`);
   tween("#k-recent", state.recent_automation_rate, pct);
   tween("#k-review", state.needs_review, (v) => Math.round(v));
@@ -520,3 +534,13 @@ refresh()
   .catch((err) => alert("Could not reach the API: " + err.message));
 if ($("#empty-helix")) MemoryHelix($("#empty-helix"), { centerX: 0.78, centerY: 0.5, scale: 1.05, particles: 1300, interactive: false });
 renderEval();
+
+// With Band on, a clerk can decide a case from the Band room: pick that up here.
+setInterval(async () => {
+  if (!state?.band || story || document.hidden || $("#btn-next").disabled) return;
+  const before = state.band.learned;
+  await refresh().catch(() => {});
+  if (state.band && state.band.learned !== before) {
+    if (selected) openCase(selected);
+  }
+}, 5000);

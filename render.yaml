@@ -19,5 +19,7 @@ services:
         sync: false
       - key: GROQ_API_KEY
         sync: false   # optional: without it invoices are read by the deterministic parser
+      - key: BAND_API_KEY
+        sync: false   # optional: send escalations to a Band room (band.ai)
       - key: GROQ_MODEL
         value: openai/gpt-oss-120b

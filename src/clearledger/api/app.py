@@ -23,6 +23,7 @@ from clearledger.data.documents import overcharged_copy, render_invoice_text
 from clearledger.data.generator import World, generate_world
 from clearledger.data.pdf import pdf_to_text, text_to_pdf
 from clearledger.domain.models import Invoice, Resolution
+from clearledger.integrations.band import BandBridge, BandClient
 from clearledger.llm.extract import (
     ExtractionError,
     GroqExtractor,
@@ -72,6 +73,28 @@ class Workbench:
             else None
         )
         self.sim = self._new_sim(settings.memory_backend)
+        self.band: BandBridge | None = None
+        if settings.band_api_key:
+            self.band = BandBridge(
+                BandClient(settings.band_api_key, settings.band_url), apply=self._apply_from_band
+            )
+            threading.Thread(target=self._start_band, daemon=True).start()
+
+    def _start_band(self) -> None:
+        self.band.connect(self.settings.band_chat_id, self.settings.band_human_id)
+        if self.band.ready:
+            self.band.start()
+
+    def _apply_from_band(
+        self, invoice_id: str, exception_type: str, resolution: Resolution, by: str, note: str
+    ) -> None:
+        with self.lock:
+            self.sim.human_resolve(invoice_id, exception_type, resolution, by, note)
+
+    def escalate(self, case) -> None:
+        """Send a case that needs a human to Band (in the background)."""
+        if self.band and case.status is CaseStatus.NEEDS_REVIEW:
+            self.band.later(self.band.escalate, case)
 
     def _new_sim(self, backend: str) -> Simulation:
         memory = build_memory(self.settings, backend)
@@ -82,6 +105,8 @@ class Workbench:
 
     def reset(self, backend: str | None) -> None:
         self.sim = self._new_sim(backend or self.sim.memory.name)
+        if self.band:
+            self.band.later(self.band.restarted)
 
     def _read_document(self, invoice: Invoice) -> tuple[Invoice, str]:
         """Render the invoice to text and read it back, as if it came from a PDF."""
@@ -118,6 +143,7 @@ def state() -> dict:
         "memory": wb.sim.memory.name,
         "default_memory": wb.settings.memory_backend,
         "llm": wb.settings.groq_model if wb.extractor else None,
+        "band": wb.band.snapshot() if wb.band else None,
         "today": cases[-1].invoice.invoice_date.isoformat() if cases else None,
         "start": wb.world.start.isoformat(),
         "processed": wb.sim.cursor,
@@ -142,6 +168,8 @@ def step(req: StepRequest) -> dict:
             if case is None:
                 break
             processed.append(case_summary(case))
+            if not req.autopilot:
+                wb.escalate(case)
             if not req.autopilot and case.status is CaseStatus.NEEDS_REVIEW and req.count > 1:
                 break  # stop at the first case that needs the human
     return {"processed": processed}
@@ -166,6 +194,8 @@ def resolve(invoice_id: str, req: ResolveRequest) -> dict:
             )
         except KeyError as err:
             raise HTTPException(404, str(err)) from err
+    if wb.band:
+        wb.band.later(wb.band.closed_elsewhere, invoice_id, req.exception_type, req.clerk)
     return case_detail(case, wb.sim.books)
 
 
@@ -273,6 +303,7 @@ async def upload_invoice(request: Request) -> dict:
             case = wb.sim.ingest(invoice, read_by=method)
         except (ExtractionError, IntakeError) as err:
             raise HTTPException(422, f"needs manual entry: {err}") from err
+    wb.escalate(case)
     return case_detail(case, wb.sim.books) | {"extracted_text": text[:4000]}
 
 

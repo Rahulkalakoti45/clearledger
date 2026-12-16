@@ -48,6 +48,12 @@ Show the replay panel or README table: 90 days, 114 exceptions. Stateless 4%. Na
 memory 65% with ₹27,849 wrongly approved. ClearLedger 65% with zero errors and 14 clerk
 hours saved per 90 days for 8 vendors.
 
-## 3:20 Close (10 s)
+## 3:10 Why it is feasible (15 s)
+"About five seconds per exception, about one rupee per invoice in AI and memory costs,
+against about twenty-five rupees of clerk time saved. It starts in shadow mode: the agent
+suggests, people decide, in the workbench or in Band, and autonomy is switched on one
+exception type at a time."
+
+## 3:25 Close (10 s)
 "Every fix is learned once. Nothing is paid without a human. Next: Tally and Zoho
 connectors and GSTR-2B reconciliation."

@@ -148,6 +148,43 @@ Details: [docs/architecture.md](docs/architecture.md) · How Hindsight is used:
 | Scanned image PDF with no text layer | Rejected to manual entry (OCR is out of scope) |
 | Same document uploaded twice | Second copy `BLOCK`ed as a duplicate |
 
+## Real-world feasibility
+
+**Speed (measured on the live deployment).** Reading an invoice with Groq: 1–3 s. An
+exception decided with Hindsight recall: about 5 s (about 30 s for the very first call
+while the bank warms up). A reply in Band is picked up and answered within a few seconds.
+
+**What it saves (measured in the replay).** Of 114 exceptions, 74 were resolved by the
+agent with zero wrong decisions, and 30 of the 40 it escalated came with the right
+suggestion. Clerk time on exceptions fell from 22.8 to 8.6 hours over 90 days for
+8 vendors (a manual exception counted at 12 min, a glance at an agent decision at 30 s).
+
+**What it costs (estimate).** Per exception: one decision retained (~400 characters) and
+two recalls on Hindsight Cloud (retain $10 and recall $0.75 per million tokens), under
+$0.01. Per invoice read: well under 1,000 tokens on Groq `openai/gpt-oss-120b` (about
+$0.33 in / $0.71 out per million), about $0.001. **About ₹1 per invoice** in all, against
+roughly ₹25 of clerk time saved per exception (7.5 min on average at ₹200/hour). Check the real figure on your Hindsight billing page; prices change.
+
+**At a mid-size company (illustrative).** 2,000 invoices a month with a typical 25%
+exception rate is 500 exceptions. At the replay's rate the agent handles about 325 of
+them, saving about 60 clerk hours a month (7.5 min per exception on average), for
+about ₹2,000 of AI and memory costs.
+
+**How a company would adopt it.**
+1. *Shadow mode, week 1–4.* The agent suggests, people decide (workbench or Band). Every
+   decision builds memory; nothing is paid by the agent.
+2. *One exception type at a time.* Turn on autonomy where the replay of the company's own
+   history shows zero wrong decisions (for example rounding and known freight first).
+3. *Fits existing tools.* Invoices arrive as PDFs (email or upload), purchase orders and
+   receipts come from the ERP export (Tally, Zoho Books, SAP B1), and clerks answer in
+   Band, where the team already talks. Payment release stays in the ERP.
+4. *Audit trail by design.* Every decision has who, why, when, the contract in force and
+   the precedents used; stale precedents are shown, not hidden.
+
+**Honest limits today.** The data is synthetic (realistic Indian GST invoices, 8 vendors);
+scanned images need an OCR step before reading; ERP connectors are not built yet (the
+data model is ready for them); the demo workbench is single-tenant.
+
 ## Run it
 
 ```bash

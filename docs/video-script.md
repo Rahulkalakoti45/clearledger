@@ -76,8 +76,8 @@ Godavari invoice → drag the downloaded PDF into the box.
 ## FACE 3 · Why it's real (2:15 – 2:25)
 
 > "Money is never decided by the LLM. Matching is exact; memory supplies judgement; a human approves
-> anything new, conflicting, outdated or large. Forty-five tests, and every number you saw comes
-> from a replay you can run yourself."
+> anything new, conflicting, outdated or large. It costs about a rupee per invoice, it starts in
+> shadow mode, and every number you saw comes from a replay you can run yourself."
 
 ## FACE 4 · Close (2:25 – 2:30)
 

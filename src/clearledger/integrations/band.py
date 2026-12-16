@@ -53,6 +53,7 @@ _DONE = {
     Resolution.DISPUTE: "disputed",
     Resolution.BLOCK: "blocked",
 }
+_TICKET = re.compile(r"#(\d+) needs you")
 _MENTION = re.compile(r"@\[\[[^\]]*\]\]|@[\w.-]+(?:/[\w.-]+)?")  # handles look like owner/agent
 
 
@@ -108,6 +109,11 @@ class BandClient:
             }
         }
         self._call("POST", f"/chats/{chat_id}/messages", json=body)
+
+    def recent_messages(self, chat_id: str) -> list[dict]:
+        """The room's history, the agent's own posts included (`/messages` lists only
+        messages addressed to the agent)."""
+        return self._call("GET", f"/chats/{chat_id}/context")["data"] or []
 
     def next_message(self, chat_id: str) -> dict | None:
         reply = self._call("GET", f"/chats/{chat_id}/messages/next")
@@ -169,11 +175,26 @@ class BandBridge:
             members = {p.get("id"): p for p in self.client.participants(chat_id)}
             self.human = members.get(human_id) or self.client.add_participant(chat_id, human_id)
             self.human.setdefault("id", human_id)
+            self._next_ref = self._last_ref() + 1
             self.status, self.error = "connected", None
             log.info("Band: escalations go to room %s (%s)", chat_id, self.human.get("handle"))
         except (BandError, httpx.HTTPError, KeyError, TypeError) as err:
             self.status, self.error = "error", str(err)[:300]
             log.warning("Band unavailable, escalations stay in the workbench: %s", err)
+
+    def _last_ref(self) -> int:
+        """Continue numbering after a restart, so the room never shows two #1s."""
+        try:
+            recent = self.client.recent_messages(self.chat_id)
+        except (BandError, httpx.HTTPError, KeyError, TypeError):
+            return 0
+        refs = [
+            int(m.group(1))
+            for msg in recent
+            if msg.get("sender_id") == self.agent.get("id")
+            and (m := _TICKET.search(msg.get("content") or ""))
+        ]
+        return max(refs, default=0)
 
     @property
     def ready(self) -> bool:
@@ -209,8 +230,8 @@ class BandBridge:
                 continue
             ref = self._next_ref
             ticket = Ticket(ref, case.invoice.id, exc.exception.type.value, case.vendor.name)
-            handle = self.agent.get("handle") or "ClearLedger"
-            if self._say(_escalation_text(ref, case, exc, handle)):
+            name = self.agent.get("name") or "ClearLedger"
+            if self._say(_escalation_text(ref, case, exc, name)):
                 self.tickets[ref] = ticket
                 self._next_ref += 1
                 self.sent += 1
@@ -331,7 +352,7 @@ class BandBridge:
                 log.warning("Band poll failed: %s", err)
 
 
-def _escalation_text(ref: int, case: CaseFile, exc: ExceptionCase, agent_handle: str) -> str:
+def _escalation_text(ref: int, case: CaseFile, exc: ExceptionCase, agent_name: str) -> str:
     inv = case.invoice
     reason = exc.decision.reasons[-1] if exc.decision.reasons else "needs a human decision"
     reason = reason.rstrip(". ")
@@ -347,5 +368,5 @@ def _escalation_text(ref: int, case: CaseFile, exc: ExceptionCase, agent_handle:
         f"(₹{inv.total:,.0f}, PO {inv.po_number}).\n"
         f"{kind}: {exc.exception.summary.rstrip('. ')}.\n"
         f"Why I did not decide: {reason}.{hint}\n"
-        f"Reply: @{agent_handle} approve #{ref} <reason>   (or hold / dispute / block)"
+        f"Reply: tag {agent_name}, then approve #{ref} <reason>   (or hold / dispute / block)"
     )

@@ -101,7 +101,7 @@ through the same path as the workbench, into Hindsight (example, abridged):
 ClearLedger  @priya #3 needs you: Sri Venkateswara Packaging, invoice SVP/26-27/431 (₹1,06,252).
              freight charge: Freight ₹5,000 billed. Why I did not decide: all 14 past
              approvals were made under contract v1, which has been replaced.
-             Reply: @clearledger approve #3 <reason>   (or hold / dispute / block)
+             Reply: tag ClearLedger, then approve #3 <reason>   (or hold / dispute / block)
 Priya        @clearledger dispute #3 contract v2 makes freight the vendor's cost
 ClearLedger  @priya #3 disputed: "contract v2 makes freight the vendor's cost". Learned and
              stored in memory; the next time Sri Venkateswara Packaging has this exception

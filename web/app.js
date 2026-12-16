@@ -541,6 +541,6 @@ setInterval(async () => {
   const before = state.band.learned;
   await refresh().catch(() => {});
   if (state.band && state.band.learned !== before) {
-    if (selected) openCase(selected);
+    if (selected) openCase(selected).catch(() => { selected = null; renderInbox(); });
   }
 }, 5000);

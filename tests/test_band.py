@@ -67,9 +67,16 @@ class FakeBand:
             msg = body["message"]
             assert msg["mentions"], "Band rejects messages without a mention"
             assert msg["content"].startswith("@priya ")
+            assert msg["content"].count("@") == 1, "any other @handle shows up as @Unknown in Band"
             assert HUMAN in self.members[room], "mentioned_participant_not_in_room"
             self.sent.append(msg)
             return httpx.Response(201, json={"data": {"id": "x", "success": True}})
+        if path.endswith("/context"):
+            mine = [
+                {"sender_id": "agent-1", "content": f"@[[user-1]] {m['content']}"}
+                for m in self.sent
+            ]
+            return httpx.Response(200, json={"data": mine[::-1]})
         if path.endswith("/messages/next"):
             if not self.inbox:
                 return httpx.Response(204)
@@ -224,3 +231,13 @@ def test_band_style_handles_with_a_slash_are_understood(world):
     )
     bridge.poll_once()
     assert applied and applied[0][2] is Resolution.HOLD and applied[0][4] == "waiting for the GRN"
+
+
+def test_numbering_continues_after_a_restart(world):
+    sim = _first_review(world)
+    fake = FakeBand(existing_room=True)
+    _bridge(fake).escalate(sim.cases[-1])
+    first = len(fake.sent)
+    restarted = _bridge(fake)  # new process, same room
+    sim2 = _first_review(world)
+    assert restarted.escalate(sim2.cases[-1])[0] == first + 1

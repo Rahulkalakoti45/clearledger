@@ -359,7 +359,7 @@ const CHAPTERS = [
     find: (c) => c.status === "RESOLVED" && c.exceptions.length && !c.exceptions.includes("DUPLICATE"),
     text: (c, d) => {
       const e = d.exception_cases[0];
-      return `First ${e.type.replaceAll("_", " ").toLowerCase()} from ${c.vendor}. The agent has never seen one, so it asks. ${e.resolved_by} decides and types why. That reason goes into Hindsight.`;
+      return `First ${e.type.replaceAll("_", " ").toLowerCase()} from ${c.vendor}. The agent has never seen one, so it asks. ${e.resolved_by} decides and types why. That reason goes into memory.`;
     },
     spot: ".resolved-note",
   },
@@ -425,7 +425,9 @@ async function startStory() {
   busy(true);
   try {
     caption(0, "Starting fresh", "Wiping memory. The agent starts on day 1 knowing nothing.");
-    await api("/api/reset", { memory: state.memory });
+    // 90 days in a minute: the story runs on the offline memory (same agent, same rules).
+    // Live Hindsight takes ~5 s per exception, which is right for real use, not for a 60 s film.
+    await api("/api/reset", { memory: "local" });
     seen.clear(); selected = null;
     await refresh();
     const ctx = { firstDate: null, firstVendor: null, waited: 0, seen: [], used: new Set() };
@@ -476,7 +478,15 @@ async function endStory() {
 $("#btn-story").onclick = startStory;
 $("#story-next").onclick = () => story?.next?.();
 $("#story-exit").onclick = () => { if (story) { story.stopped = true; story.next?.(); } };
-$("#end-try").onclick = () => $("#story-end").classList.add("hidden");
+$("#end-try").onclick = async () => {
+  $("#story-end").classList.add("hidden");
+  if (state.default_memory && state.memory !== state.default_memory) {
+    // back to the real memory backend (Hindsight on the live site), from day 1
+    busy(true);
+    try { await api("/api/reset", { memory: state.default_memory }); location.reload(); }
+    catch (err) { alert(err.message); busy(false); }
+  }
+};
 $("#end-replay").onclick = () => { $("#story-end").classList.add("hidden"); location.search = "?story=1"; };
 $("#story-end").onclick = (ev) => { if (ev.target.id === "story-end") $("#story-end").classList.add("hidden"); };
 

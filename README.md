@@ -61,6 +61,8 @@ agent from day 1, stopping at four moments with one caption each: the first exce
 (a clerk teaches it), a repeat it now resolves alone, the contract change where 14 old
 approvals stop counting, and price creep. It ends on the 90-day numbers. Nothing is
 scripted except the captions: each stop is found by fast-forwarding the real simulation.
+The story runs on the offline memory so 90 days fit in a minute (it is labelled "fast
+replay"); **Try it yourself** switches back to live Hindsight.
 
 ### Try it with a real document
 

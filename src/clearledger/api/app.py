@@ -116,6 +116,7 @@ def state() -> dict:
     recent_auto = sum(1 for e in recent if e.resolved_by == "ClearLedger agent")
     return {
         "memory": wb.sim.memory.name,
+        "default_memory": wb.settings.memory_backend,
         "llm": wb.settings.groq_model if wb.extractor else None,
         "today": cases[-1].invoice.invoice_date.isoformat() if cases else None,
         "start": wb.world.start.isoformat(),

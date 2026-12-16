@@ -37,6 +37,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     ev.add_argument("--modes", nargs="+", choices=list(MODES), default=list(MODES))
     ev.add_argument("--seed", type=int, default=None)
+    ev.add_argument(
+        "--out",
+        type=Path,
+        default=ROOT / "eval" / "results",
+        help="where to write results.json, summary.md and the learning curve",
+    )
     srv = sub.add_parser("serve", help="run the web workbench")
     srv.add_argument("--port", type=int, default=8000)
     args = parser.parse_args(argv)
@@ -74,7 +80,7 @@ def main(argv: list[str] | None = None) -> int:
                     world, MODES[name], lambda: build_memory(settings, backend), on_case=progress
                 )
             )
-        out = save_reports(reports, ROOT / "eval" / "results")
+        out = save_reports(reports, args.out)
         print(render_summary(reports))
         print(f"results: {out}")
         return 0

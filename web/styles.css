@@ -292,7 +292,9 @@ details.lines table { margin-top: 6px; }
 .story { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 40; width: min(640px, 92vw);
   background: var(--modal-bg); border: 1px solid rgba(45, 212, 191, .35); border-radius: 16px; padding: 16px 20px 14px;
   box-shadow: var(--shadow), 0 0 40px rgba(45, 212, 191, .15); animation: caseIn .4s cubic-bezier(.2,.8,.2,1); }
-.story-dots { display: flex; gap: 6px; margin-bottom: 10px; }
+.story-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.story-dots { display: flex; gap: 6px; }
+.story-badge { font-size: 11px; font-weight: 600; color: var(--muted); background: var(--raise); border: 1px solid var(--line); border-radius: 99px; padding: 2px 9px; cursor: help; }
 .story-dots i { width: 22px; height: 4px; border-radius: 4px; background: var(--line); transition: background .3s; }
 .story-dots i.done { background: var(--green); }
 .story-dots i.on { background: var(--blue); box-shadow: 0 0 10px var(--blue); }

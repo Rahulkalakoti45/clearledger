@@ -1,5 +1,8 @@
 # Demo script (about 3½ minutes)
 
+> Short on time? Press **Watch the 60-second story** on the landing page: it plays the four
+> key moments below on the real agent, with captions. Record it for the submission video.
+
 **Set-up:** `docker compose up` (or `clearledger serve` against Hindsight Cloud). Reset with
 memory set to "Hindsight". Have the README results table open in a second tab.
 

@@ -78,7 +78,7 @@ fetch("/api/eval").then((r) => r.json()).then((reports) => {
   };
   const statObs = new IntersectionObserver((es) => {
     if (!es[0].isIntersecting) return;
-    for (const [k, [v, f]] of Object.entries(stats)) countUp($(`[data-stat="${k}"]`), v, f);
+    for (const [k, [v, f]] of Object.entries(stats)) { const el = $(`[data-stat="${k}"]`); if (el) countUp(el, v, f); }
     statObs.disconnect();
   }, { threshold: 0.4 });
   statObs.observe($("#stats"));

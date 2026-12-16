@@ -140,3 +140,15 @@ def test_overcharged_copy_is_escalated_outside_learned_range(client):
     assert price["type"] == "PRICE_VARIANCE"
     assert price["decision"]["outcome"] == "ESCALATED"
     assert "OUTSIDE_LEARNED_RANGE" in price["decision"]["flags"]
+
+
+def test_case_view_carries_every_stale_precedent(client):
+    """The contract-change story depends on showing all 14 outdated approvals, not a page."""
+    while True:
+        batch = client.post("/api/step", json={"count": 10, "autopilot": True}).json()["processed"]
+        hit = next((c for c in batch if c["invoice_number"] == "SVP/26-27/428"), None)
+        if hit or not batch:
+            break
+    assert "STALE_PRECEDENTS" in hit["flags"]
+    [freight] = client.get(f"/api/cases/{hit['invoice_id']}").json()["exception_cases"]
+    assert sum(p["stale"] for p in freight["precedents"]) == 14

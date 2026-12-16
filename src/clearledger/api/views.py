@@ -17,6 +17,8 @@ def case_summary(case: CaseFile) -> dict:
         "total": case.invoice.total,
         "status": case.status.value,
         "exceptions": [e.exception.type.value for e in case.exceptions],
+        "flags": sorted({f for e in case.exceptions for f in e.decision.flags}),
+        "resolved_by": sorted({e.resolved_by for e in case.exceptions if e.resolved_by}),
     }
 
 
@@ -48,7 +50,7 @@ def exception_view(exc_case: ExceptionCase) -> dict:
                 "stale": p.stale,
                 "stale_reason": p.stale_reason,
             }
-            for p in exc_case.precedents[:8]
+            for p in exc_case.precedents[:40]
         ],
         "beliefs": exc_case.beliefs,
         "final": exc_case.final.value if exc_case.final else None,

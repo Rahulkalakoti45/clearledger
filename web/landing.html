@@ -1,50 +1,42 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>ClearLedger · Every invoice exception, learned once</title>
   <link rel="stylesheet" href="/static/landing.css" />
-  <script src="/static/theme.js"></script>
 </head>
 <body>
   <nav class="nav">
     <a class="brand" href="/"><span class="mark">CL</span>ClearLedger</a>
     <div class="links">
-      <a href="#compare">Memory vs none</a><a href="#how">How it works</a>
-      <a href="#proof">Proof</a><a href="#trust">Guardrails</a>
+      <a href="#compare">The difference</a><a href="#how">How it works</a><a href="#proof">Proof</a>
     </div>
-    <button class="theme-toggle" data-theme-toggle type="button"><svg class="i-moon" viewBox="0 0 24 24" width="16" height="16"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><svg class="i-sun" viewBox="0 0 24 24" width="16" height="16"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
     <a class="btn small" href="/app">Open workbench →</a>
   </nav>
 
   <header class="hero">
     <canvas id="ledger-field" aria-hidden="true"></canvas>
     <div class="hero-copy">
-      <p class="eyebrow in">Accounts payable · built on Hindsight memory</p>
+      <p class="eyebrow in">Built on Hindsight memory</p>
       <h1><span class="line">Every invoice</span><span class="line">exception,</span><span class="line grad">learned once.</span></h1>
-      <p class="lede in">Your senior AP clerk knows that Godavari rounds up to the rupee, that Nizam ships in
-        two lots, and that Coastal resubmits invoices when payment is slow. ClearLedger learns this from
-        every decision your team makes. It resolves the repeats, cites its evidence, and still asks you
-        about anything new.</p>
+      <p class="lede in">An accounts-payable agent that learns from every decision your team makes, and knows when the past no longer applies.</p>
       <div class="cta in">
-        <a class="btn" href="/app">Watch it learn →</a>
-        <a class="btn ghost" href="#compare">See the difference</a>
+        <a class="btn" href="/app?story=1"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M5 3l7 5-7 5z" fill="currentColor"/></svg>Watch the 60-second story</a>
+        <a class="btn ghost" href="/app">Try it yourself</a>
       </div>
-      <p class="tiny in">✦ Memory by Hindsight · reading by Groq gpt-oss-120b · no payment released without a human</p>
     </div>
     <div class="hero-cards" aria-hidden="true">
       <div class="glass g1">
         <div class="g-head"><span class="mono">PRICE_VARIANCE · 0.52%</span><span class="ok">✦ resolved from memory</span></div>
         <b>Godavari Agro Oils · GAO-2627-124</b>
-        <p>Approved. Godavari rounds per-litre prices up to the next rupee, which is within the tolerance agreed in 2025.</p>
-        <div class="cites"><span>GAO-2627-122</span><span>GAO-2627-121</span><span>GAO-2627-123</span><span>+3</span></div>
+        <p>Approved: rounds up to the rupee, as always.</p>
         <div class="bar"><i style="width:100%"></i></div><small>6 precedents · 100% agree</small>
       </div>
       <div class="glass g2">
         <div class="g-head"><span class="mono">FREIGHT_CHARGE · 1.83%</span><span class="warn">needs you</span></div>
         <b>Sri Venkateswara · SVP/26-27/428</b>
-        <p>14 past approvals ignored: decided under contract v1. v2 includes freight.</p>
+        <p>14 old approvals ignored: the contract changed.</p>
       </div>
       <div class="glass g3">
         <span class="mono">KAVERI STEEL</span><b>Price creep detected</b>
@@ -55,23 +47,16 @@
   </header>
 
   <section class="stats" id="stats">
-    <div><b data-stat="automation">65%</b><span>exceptions resolved without a human</span></div>
-    <div><b data-stat="wrong">₹0</b><span>wrongly approved in 90 days</span></div>
-    <div><b data-stat="naive">₹27,849</b><span>a naive memory agent would have paid</span></div>
-    <div><b data-stat="hours">14 h</b><span>clerk time saved, for 8 vendors</span></div>
-  </section>
-
-  <section class="reveal problem">
-    <p>An exception is any invoice that doesn't match its PO or goods receipt.</p>
-    <h2>Each one takes a clerk <em>12 minutes</em>. Most of them are the same 20 situations, again and again.</h2>
+    <div><b data-stat="automation">65%</b><span>resolved without a human</span></div>
+    <div><b data-stat="wrong">₹0</b><span>wrongly approved</span></div>
+    <div><b data-stat="naive">₹27,849</b><span>naive memory would have paid</span></div>
   </section>
 
   <section class="compare" id="compare">
     <div class="reveal section-head">
       <p class="eyebrow">Same invoice, three agents</p>
       <h2>Remembering isn't enough.<br />It has to know what changed.</h2>
-      <p class="muted">Sri Venkateswara Packaging bills ₹4,085 of freight on 8 Nov. Until last week that was
-        always approved. On 8 Nov contract v2 took effect, and freight is now included in the price.</p>
+      <p class="muted">₹4,085 of freight, approved 14 times. Then the contract changed.</p>
     </div>
     <div class="reveal toggle" role="tablist">
       <button data-mode="none" role="tab">No memory</button>
@@ -101,23 +86,20 @@
   <section class="how" id="how">
     <div class="reveal section-head">
       <p class="eyebrow">How it works</p>
-      <h2>Exact where money is decided.<br />Learned where judgement is needed.</h2>
+      <h2>Four steps. Memory in the middle.</h2>
     </div>
     <ol class="reveal steps">
-      <li><span>01</span><h3>Read</h3><p>An LLM on Groq reads the invoice into strict JSON. Totals must add up or it retries; if it keeps failing, a parser takes over.</p></li>
-      <li><span>02</span><h3>Match</h3><p>Deterministic three-way match against the PO and goods receipt, plus GST rate, GSTIN and duplicate checks.</p></li>
-      <li><span>03</span><h3>Recall</h3><p>Hindsight recalls how this vendor's similar exceptions were resolved, as of the invoice date.</p></li>
-      <li><span>04</span><h3>Weigh</h3><p>Precedents are weighted by recency and similarity. Decisions made under an old contract don't count.</p></li>
-      <li><span>05</span><h3>Act or ask</h3><p>It resolves alone only with enough agreeing evidence. Otherwise it escalates, with a suggestion.</p></li>
-      <li><span>06</span><h3>Learn</h3><p>Your decision and your reason are retained, timestamped, and become the next precedent.</p></li>
+      <li><span>01</span><h3>Read</h3><p>Groq LLM reads the invoice. Totals must add up.</p></li>
+      <li><span>02</span><h3>Match</h3><p>Exact checks: PO, receipt, GST, duplicates.</p></li>
+      <li><span>03</span><h3>Recall</h3><p>Hindsight: how did we decide this before?</p></li>
+      <li><span>04</span><h3>Decide &amp; learn</h3><p>Act on strong evidence, else ask. Your answer is remembered.</p></li>
     </ol>
   </section>
 
   <section class="proof" id="proof">
     <div class="reveal section-head">
       <h2>90 days. 182 invoices. 114 exceptions.</h2>
-      <p class="muted">The same replay under three agents, scored against an experienced clerk's decisions.
-        Run it yourself: <code>clearledger eval</code></p>
+      <p class="muted">Three agents, same invoices, scored against a senior clerk. <code>clearledger eval</code></p>
     </div>
     <div class="reveal proof-grid">
       <div class="chart" id="chart"></div>
@@ -125,27 +107,10 @@
     </div>
   </section>
 
-  <section class="trust" id="trust">
-    <div class="reveal section-head">
-      <p class="eyebrow">Guardrails</p>
-      <h2>Knows when it doesn't know.</h2>
-    </div>
-    <div class="reveal flags">
-      <div><b>NOVEL</b><p>First time this vendor has this exception: ask.</p></div>
-      <div><b>STALE</b><p>Precedents from an older contract are ignored.</p></div>
-      <div><b>DRIFT</b><p>Approved variances keep rising: possible price creep.</p></div>
-      <div><b>CONFLICT</b><p>Clerks decided similar cases differently: ask.</p></div>
-      <div><b>OUT OF RANGE</b><p>Bigger than anything ever approved: ask.</p></div>
-      <div><b>ABOVE LIMIT</b><p>More than ₹25,000 at risk always goes to a human.</p></div>
-      <div><b>MEMORY DOWN</b><p>Hindsight unreachable: escalate, never guess. AP keeps running.</p></div>
-      <div><b>DUPLICATE</b><p>Blocked by hard rule. Never paid twice.</p></div>
-    </div>
-  </section>
-
   <section class="reveal final">
     <h2>Teach it once.<br /><span class="grad">It remembers why.</span></h2>
-    <a class="btn" href="/app">Open the workbench →</a>
-    <p class="tiny">Built with Hindsight · Groq · FastAPI. Open source, MIT.</p>
+    <a class="btn" href="/app?story=1">Watch the 60-second story</a>
+    <p class="tiny">Hindsight · Groq · FastAPI · MIT</p>
   </section>
 
   <script src="/static/helix.js"></script>

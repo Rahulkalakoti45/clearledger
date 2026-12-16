@@ -54,6 +54,14 @@ The results hold across random seeds (7, 11 and 23: 64-69% automation, 0 wrong d
 * **The agent never releases payments.** An auto-resolved exception only clears the
   invoice for the normal payment-release approval.
 
+### The 60-second story
+
+Press **Watch the 60-second story** on the landing page. It wipes memory and plays the real
+agent from day 1, stopping at four moments with one caption each: the first exception
+(a clerk teaches it), a repeat it now resolves alone, the contract change where 14 old
+approvals stop counting, and price creep. It ends on the 90-day numbers. Nothing is
+scripted except the captions: each stop is found by fast-forwarding the real simulation.
+
 ### Try it with a real document
 
 Click **Upload invoice** in the workbench and drop a PDF. It is read (Groq, or the parser),
@@ -97,7 +105,7 @@ Details: [docs/architecture.md](docs/architecture.md) · How Hindsight is used:
 
 ```bash
 pip install -e ".[dev]"
-make test                      # 44 tests, offline
+make test                      # 45 tests, offline
 make eval                      # 90-day replay with the offline memory double
 ```
 

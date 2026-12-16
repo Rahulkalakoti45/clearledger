@@ -1,11 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>ClearLedger · AP exceptions that learn</title>
   <link rel="stylesheet" href="/static/styles.css" />
-  <script src="/static/theme.js"></script>
 </head>
 <body>
   <div class="aurora" aria-hidden="true"></div>
@@ -14,33 +13,26 @@
       <a href="/" class="logo">CL</a>
       <div>
         <h1><a href="/">ClearLedger</a></h1>
-        <p>Accounts Payable exceptions, learned once · Deccan Fresh Foods, Hyderabad</p>
       </div>
     </div>
-    <div class="chips">
-      <span class="chip" id="chip-memory">memory: …</span>
-      <span class="chip" id="chip-llm">reader: …</span>
-      <span class="chip" id="chip-date">day: …</span>
-    </div>
+    <span class="chip" id="chip-status" title="">…</span>
     <div class="actions">
       <button id="btn-next" class="primary"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M5 3l6 5-6 5z" fill="currentColor"/></svg>Next invoice</button>
-      <button id="btn-ff" title="The ground-truth clerk answers escalations"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 3l6 5-6 5zM8 3l6 5-6 5z" fill="currentColor"/></svg>Fast-forward 2 weeks</button>
+      <button id="btn-ff" class="icon" title="Skip ahead 2 weeks (a senior clerk answers anything the agent asks)" aria-label="Skip ahead 2 weeks"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 3l6 5-6 5zM8 3l6 5-6 5z" fill="currentColor"/></svg></button>
+      <button id="btn-story" class="story-btn"><svg viewBox="0 0 16 16" width="13" height="13"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.5 5.3l4 2.7-4 2.7z" fill="currentColor"/></svg>60-second story</button>
       <button id="btn-upload" class="upload-btn"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M8 11V2M4.5 5.5L8 2l3.5 3.5M2.5 10.5v3h11v-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Upload invoice</button>
       <select id="sel-memory" title="Memory backend for a fresh run">
         <option value="hindsight">Hindsight</option>
         <option value="local">Local (offline)</option>
         <option value="none">No memory</option>
       </select>
-      <button id="btn-reset" class="ghost">Reset</button>
-      <button class="theme-toggle" data-theme-toggle type="button"><svg class="i-moon" viewBox="0 0 24 24" width="16" height="16"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><svg class="i-sun" viewBox="0 0 24 24" width="16" height="16"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+      <button id="btn-reset" class="ghost icon" title="Start over (wipes memory)" aria-label="Start over"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M3 8a5 5 0 1 0 1.5-3.6M3 2.5v2.5h2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </div>
   </header>
 
   <section class="kpis">
     <div class="kpi"><span id="k-processed">0</span><label>invoices processed</label></div>
-    <div class="kpi"><span id="k-exceptions">0</span><label>exceptions</label></div>
-    <div class="kpi good"><span id="k-auto">0%</span><label>resolved by agent (all time)</label></div>
-    <div class="kpi good"><span id="k-recent">0%</span><label>resolved by agent (last 40 invoices)</label></div>
+    <div class="kpi good"><span id="k-recent">0%</span><label>exceptions the agent handles now</label></div>
     <div class="kpi warn"><span id="k-review">0</span><label>waiting for you</label></div>
   </section>
   <div id="progress" class="progress hidden"><div></div></div>
@@ -62,24 +54,27 @@
         <div class="empty-copy">
           <p class="eyebrow">Day 1 · memory is empty</p>
           <h2>Watch the agent <span class="grad">learn.</span></h2>
-          <p>On day 1 it knows nothing and sends you every exception. Each decision you make, with your
-            reason, is stored in Hindsight. Fast-forward a few weeks and it resolves the repeats itself,
-            citing the decisions it relied on. It still asks about anything new, contradictory, outdated
-            or drifting.</p>
-          <button class="primary" onclick="document.querySelector('#btn-next').click()">Process the first invoice</button>
+          <p>It starts knowing nothing. Every decision you make teaches it.</p>
+          <div class="empty-cta">
+            <button class="primary" onclick="startStory()">▶ Watch the 60-second story</button>
+            <button onclick="document.querySelector('#btn-next').click()">Process the first invoice</button>
+          </div>
         </div>
       </div>
     </section>
 
     <aside class="panel memory">
-      <div class="panel-head"><h2>Ask the memory</h2><span class="muted">Hindsight reflect</span></div>
-      <div class="vendor-row"><select id="ask-vendor"></select><button id="btn-dossier" title="Everything memory knows about this vendor">Dossier</button></div>
-      <textarea id="ask-q" rows="2">What have we learned about this vendor's billing, and what should a new clerk watch out for?</textarea>
-      <button id="btn-ask">Ask</button>
-      <div id="ask-a" class="answer muted">Answers cite what the AP team actually decided.</div>
-
-      <div class="panel-head"><h2>Proof: 90-day replay</h2><span class="muted">eval/results</span></div>
-      <div id="eval"></div>
+      <div class="tabs" role="tablist">
+        <button role="tab" data-tab="ask" class="on">Ask the memory</button>
+        <button role="tab" data-tab="proof">Proof</button>
+      </div>
+      <div class="tab" id="tab-ask">
+        <div class="vendor-row"><select id="ask-vendor"></select><button id="btn-dossier" title="Everything memory knows about this vendor">Dossier</button></div>
+        <textarea id="ask-q" rows="2">What should a new clerk know about this vendor?</textarea>
+        <button id="btn-ask" class="primary">Ask</button>
+        <div id="ask-a" class="answer muted">Answers come from what your team actually decided.</div>
+      </div>
+      <div class="tab hidden" id="tab-proof"><div id="eval"></div></div>
     </aside>
   </main>
   <div id="upload" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="up-title">
@@ -103,6 +98,28 @@
         <div class="samples-head"><b>No invoice handy?</b><span class="muted">Download one from the mailroom, edit it if you like (raise a rate, add freight), and drop it back.</span></div>
         <ul id="samples"></ul>
       </div>
+    </div>
+  </div>
+  <div id="story" class="story hidden" role="dialog" aria-live="polite">
+    <div class="story-dots" id="story-dots"></div>
+    <p class="story-kicker" id="story-kicker"></p>
+    <p class="story-text" id="story-text"></p>
+    <div class="story-btns">
+      <button id="story-next" class="primary">Next</button>
+      <button id="story-exit" class="ghost">Exit</button>
+    </div>
+    <div class="story-timer"><div id="story-timer"></div></div>
+  </div>
+  <div id="story-end" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card end-card">
+      <p class="eyebrow">90 days · 182 invoices · same team</p>
+      <h2>Learned, not just remembered.</h2>
+      <div class="end-stats">
+        <div><b id="end-auto">65%</b><span>handled by the agent</span></div>
+        <div><b id="end-wrong" class="good">₹0</b><span>wrongly approved</span></div>
+        <div><b id="end-naive" class="bad">₹27,849</b><span>naive memory would have paid</span></div>
+      </div>
+      <div class="end-btns"><button class="primary" id="end-try">Try it yourself</button><button id="end-replay">Replay story</button></div>
     </div>
   </div>
   <script src="/static/helix.js"></script>

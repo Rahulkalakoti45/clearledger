@@ -14,7 +14,7 @@
 ## The result: same 90 days of invoices, three agents
 
 182 invoices from 8 vendors, with 114 exceptions labelled by an experienced clerk
-(`clearledger eval`):
+(`clearledger eval`; the offline memory double here, live Hindsight below):
 
 | Agent | Resolved without a human | Accuracy when acting alone | Wrong auto-approvals | ₹ wrongly approved |
 |---|---|---|---|---|
@@ -32,6 +32,16 @@ The naive agent gets the same automation but is caught out twice:
    rising, and escalates anything above the highest variance ever approved.
 
 The results hold across random seeds (7, 11 and 23: 64-69% automation, 0 wrong decisions).
+
+**Verified on Hindsight Cloud.** The ClearLedger run was repeated against live Hindsight
+(`api.hindsight.ai`, its own bank, 16 Dec 2026): 65% automation, 100% accuracy, 0 wrong
+approvals, with the weekly learning curve identical to the offline run in all 13 weeks and
+no recall failures. Results: [eval/results/hindsight/](eval/results/hindsight/). Reproduce:
+
+```bash
+CLEARLEDGER_BANK=clearledger-eval clearledger eval --memory hindsight --modes clearledger \
+  --out eval/results/hindsight
+```
 
 ## How it works
 

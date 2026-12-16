@@ -53,7 +53,7 @@ _DONE = {
     Resolution.DISPUTE: "disputed",
     Resolution.BLOCK: "blocked",
 }
-_MENTION = re.compile(r"@\[\[[^\]]*\]\]|@[\w.-]+")
+_MENTION = re.compile(r"@\[\[[^\]]*\]\]|@[\w.-]+(?:/[\w.-]+)?")  # handles look like owner/agent
 
 
 class BandError(RuntimeError):

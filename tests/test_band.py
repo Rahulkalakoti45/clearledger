@@ -206,3 +206,21 @@ def test_workbench_sends_escalations_and_reports_band_status(monkeypatch):
     flush()
     assert "decided in the workbench" in fake.sent[-1]["content"]
     assert client.get("/api/state").json()["band"]["open"] == []
+
+
+def test_band_style_handles_with_a_slash_are_understood(world):
+    sim = _first_review(world)
+    applied = []
+    fake = FakeBand(existing_room=True)
+    bridge = _bridge(fake, apply=lambda *a: applied.append(a))
+    bridge.escalate(sim.cases[-1])
+    fake.inbox.append(
+        {
+            "id": "h1",
+            "sender_name": "Rahul",
+            "sender_type": "User",
+            "content": "@rahulkalakoti6/clearledger hold #1 waiting for the GRN",
+        }
+    )
+    bridge.poll_once()
+    assert applied and applied[0][2] is Resolution.HOLD and applied[0][4] == "waiting for the GRN"

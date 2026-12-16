@@ -195,6 +195,17 @@ def eval_results() -> list[dict]:
     return json.loads(EVAL_RESULTS.read_text())
 
 
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon() -> FileResponse:
+    return FileResponse(WEB_DIR / "favicon.ico", media_type="image/x-icon")
+
+
+@app.get("/apple-touch-icon.png", include_in_schema=False)
+def apple_touch_icon() -> FileResponse:
+    """iOS and Safari ask for this path directly, without reading the page's <link>."""
+    return FileResponse(WEB_DIR / "apple-touch-icon.png", media_type="image/png")
+
+
 @app.get("/api/health")
 def health() -> dict:
     """Liveness for the hosting platform; does not touch memory or the LLM."""

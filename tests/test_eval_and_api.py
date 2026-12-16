@@ -83,3 +83,16 @@ def test_api_autopilot_fast_forward(client):
 def test_landing_and_workbench_pages_are_served(client):
     assert "learned once" in client.get("/").text
     assert 'id="inbox"' in client.get("/app").text
+
+
+def test_site_icons_are_served(client):
+    for path, kind in [
+        ("/favicon.ico", "image/"),
+        ("/apple-touch-icon.png", "image/png"),
+        ("/static/favicon.svg", "image/svg"),
+        ("/static/site.webmanifest", ""),
+    ]:
+        res = client.get(path)
+        assert res.status_code == 200, path
+        assert res.headers["content-type"].startswith(kind), path
+    assert 'rel="apple-touch-icon"' in client.get("/").text

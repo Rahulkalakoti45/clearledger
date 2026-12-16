@@ -109,6 +109,8 @@ Details: [docs/architecture.md](docs/architecture.md) · How Hindsight is used:
 | Clerk overrides a decision | Same `document_id`, so the memory is replaced, not duplicated |
 | Hindsight unreachable | Escalate as `MEMORY_DOWN`; AP keeps working |
 | LLM returns bad JSON or wrong totals | Retry with the error fed back, then parser, then manual entry |
+| LLM "balances" a broken total by inventing freight | Rejected: freight must be named on the page; ids must appear verbatim |
+| Groq rate limit (free tier) | Waits as told by `Retry-After`, then retries |
 | Uploaded invoice for an unknown PO or vendor | Rejected to manual entry with the reason; nothing is guessed |
 | Scanned image PDF with no text layer | Rejected to manual entry (OCR is out of scope) |
 | Same document uploaded twice | Second copy `BLOCK`ed as a duplicate |
@@ -117,7 +119,7 @@ Details: [docs/architecture.md](docs/architecture.md) · How Hindsight is used:
 
 ```bash
 pip install -e ".[dev]"
-make test                      # 45 tests, offline
+make test                      # 49 tests, offline
 make eval                      # 90-day replay with the offline memory double
 ```
 

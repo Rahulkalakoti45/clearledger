@@ -1,6 +1,6 @@
 # An AP agent that learns every exception once, and knows when the past no longer applies
 
-*Built for the "AI Agents That Learn Using Hindsight" hackathon. Code: github.com/Rahulkalakoti45/clearledger*
+*Built for the "AI Agents That Learn Using Hindsight" hackathon. Live demo: https://clearledger-5nrg.onrender.com · Code: github.com/Rahulkalakoti45/clearledger*
 
 ## The problem nobody automates
 

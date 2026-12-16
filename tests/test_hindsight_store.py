@@ -133,3 +133,26 @@ def test_playbook_falls_back_to_reflect_when_mental_models_fail():
     assert text == "They bill freight."
     reflect = [c for c in client.calls if c[0] == "reflect"][-1]
     assert reflect[2]["tags"] == ["vendor:V01"]
+
+
+def test_pinned_client_runs_every_call_on_one_thread():
+    """Web workers and the Band poller call memory from different threads."""
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    from clearledger.memory.hindsight_store import PinnedClient
+
+    class Recorder:
+        def __init__(self):
+            self.threads = set()
+
+        def retain(self, **_):
+            self.threads.add(threading.get_ident())
+            return "ok"
+
+    inner = Recorder()
+    client = PinnedClient(inner)
+    with ThreadPoolExecutor(4) as pool:
+        assert set(pool.map(lambda _: client.retain(x=1), range(20))) == {"ok"}
+    assert client.retain() == "ok"
+    assert len(inner.threads) == 1 and threading.get_ident() not in inner.threads

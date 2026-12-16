@@ -1,6 +1,6 @@
 # Social posts
 
-Replace `<live link>` once the site is deployed. Attach a 20–30 second screen clip of the story
+Replace `https://clearledger-5nrg.onrender.com` once the site is deployed. Attach a 20–30 second screen clip of the story
 (or the learning-curve chart) for best reach.
 
 ## LinkedIn
@@ -25,7 +25,7 @@ approvals, verified on Hindsight Cloud.
 Built with Hindsight (retain / recall / reflect / mental models), Groq gpt-oss-120b for invoice
 reading, FastAPI.
 
-Demo: <live link>
+Demo: https://clearledger-5nrg.onrender.com
 Code: github.com/Rahulkalakoti45/clearledger
 
 #AIagents #AgentMemory #Fintech #AccountsPayable #Hackathon @Vectorize
@@ -38,5 +38,5 @@ Hindsight memory.
 Naive memory: 12 wrong approvals (₹27,849) in 90 days.
 ClearLedger: 65% automated, 0 wrong. It knows when a precedent went stale.
 
-<live link>
+https://clearledger-5nrg.onrender.com
 github.com/Rahulkalakoti45/clearledger

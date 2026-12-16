@@ -3,6 +3,9 @@
 **An Accounts Payable exception agent that learns every fix once.** Built on
 [Hindsight](https://hindsight.vectorize.io/) memory.
 
+**Live demo: [clearledger-5nrg.onrender.com](https://clearledger-5nrg.onrender.com)** (free hosting: the first visit can take ~50 s
+to wake up) · watch the [60-second story](https://clearledger-5nrg.onrender.com/app?story=1)
+
 > Your AP clerk resolves the same exceptions every month: Venkateswara's freight line,
 > Godavari's rupee rounding, Nizam's split deliveries, Coastal's resubmitted invoices.
 > The knowledge lives in one senior person's head. ClearLedger stores each decision in

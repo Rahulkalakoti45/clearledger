@@ -15,6 +15,8 @@ What this uses from Hindsight, and why:
 from __future__ import annotations
 
 import logging
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
 from hindsight_client import Hindsight
@@ -47,6 +49,32 @@ DIRECTIVES = {
 }
 
 
+class PinnedClient:
+    """Runs every call of the wrapped client on one dedicated thread.
+
+    The Hindsight sync client drives an aiohttp session on an event loop of the thread that
+    first used it; a call from any other thread (a web worker, the Band poller) fails with
+    "Timeout context manager should be used inside a task". Pinning keeps it on one loop.
+    """
+
+    def __init__(self, client: object) -> None:
+        self._client = client
+        self._thread = ThreadPoolExecutor(1, thread_name_prefix="hindsight")
+        self._ident = self._thread.submit(threading.get_ident).result()
+
+    def __getattr__(self, name: str):
+        attr = getattr(self._client, name)
+        if not callable(attr):
+            return attr
+
+        def call(*args, **kwargs):
+            if threading.get_ident() == self._ident:  # already on the pinned thread
+                return attr(*args, **kwargs)
+            return self._thread.submit(attr, *args, **kwargs).result()
+
+        return call
+
+
 class HindsightMemory:
     name = "hindsight"
 
@@ -56,7 +84,8 @@ class HindsightMemory:
 
     @classmethod
     def connect(cls, base_url: str, api_key: str | None, bank_id: str) -> HindsightMemory:
-        memory = cls(Hindsight(base_url=base_url, api_key=api_key, timeout=120.0), bank_id)
+        client = PinnedClient(Hindsight(base_url=base_url, api_key=api_key, timeout=120.0))
+        memory = cls(client, bank_id)
         memory.ensure_bank()
         return memory
 

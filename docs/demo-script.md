@@ -49,7 +49,7 @@ memory 65% with ₹27,849 wrongly approved. ClearLedger 65% with zero errors and
 hours saved per 90 days for 8 vendors.
 
 ## 3:10 Why it is feasible (15 s)
-"About five seconds per exception, about one rupee per invoice in AI and memory costs,
+"About five seconds per exception, well under one rupee per invoice in AI and memory costs, measured on Hindsight Cloud,,
 against about twenty-five rupees of clerk time saved. It starts in shadow mode: the agent
 suggests, people decide, in the workbench or in Band, and autonomy is switched on one
 exception type at a time."

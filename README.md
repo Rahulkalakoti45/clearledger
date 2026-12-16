@@ -159,16 +159,18 @@ agent with zero wrong decisions, and 30 of the 40 it escalated came with the rig
 suggestion. Clerk time on exceptions fell from 22.8 to 8.6 hours over 90 days for
 8 vendors (a manual exception counted at 12 min, a glance at an agent decision at 30 s).
 
-**What it costs (estimate).** Per exception: one decision retained (~400 characters) and
-two recalls on Hindsight Cloud (retain $10 and recall $0.75 per million tokens), under
-$0.01. Per invoice read: well under 1,000 tokens on Groq `openai/gpt-oss-120b` (about
-$0.33 in / $0.71 out per million), about $0.001. **About ₹1 per invoice** in all, against
-roughly ₹25 of clerk time saved per exception (7.5 min on average at ₹200/hour). Check the real figure on your Hindsight billing page; prices change.
+**What it costs (measured).** The whole 90-day replay on Hindsight Cloud plus a smoke test
+and live testing (about 130 exceptions) used **$0.45** of Hindsight credits: retain 19.9K
+tokens ($0.20), recall 129.9K tokens ($0.10), 2 reflect calls and 1 playbook refresh
+($0.15). That is about **$0.002 (₹0.20) of memory per exception**. Reading an invoice on
+Groq `openai/gpt-oss-120b` adds about $0.001 (well under 1,000 tokens at about $0.33 in /
+$0.71 out per million). **Well under ₹1 per invoice** in all, against roughly ₹25 of clerk
+time saved per exception (7.5 min on average at ₹200/hour).
 
 **At a mid-size company (illustrative).** 2,000 invoices a month with a typical 25%
 exception rate is 500 exceptions. At the replay's rate the agent handles about 325 of
-them, saving about 60 clerk hours a month (7.5 min per exception on average), for
-about ₹2,000 of AI and memory costs.
+them, saving about 60 clerk hours a month (7.5 min per exception on average), for a few
+hundred rupees of AI and memory costs.
 
 **How a company would adopt it.**
 1. *Shadow mode, week 1–4.* The agent suggests, people decide (workbench or Band). Every

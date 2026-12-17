@@ -191,7 +191,7 @@ data model is ready for them); the demo workbench is single-tenant.
 
 ```bash
 pip install -e ".[dev]"
-make test                      # 57 tests, offline
+make test                      # 60 tests, offline
 make eval                      # 90-day replay with the offline memory double
 ```
 

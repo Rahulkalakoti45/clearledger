@@ -1,9 +1,9 @@
-# Demo video script (2 min 30 s)
+# Demo video script (about 2 min 50 s)
 
 Two kinds of recording, done separately and combined in editing:
 
 * **FACE** clips: you talking to the camera. Short, one per take, named `face-1.mov` … `face-4.mov`.
-* **SCREEN** clips: the app, no face. Named `screen-1.mov` … `screen-3.mov`.
+* **SCREEN** clips: the app, no face. Named `screen-1.mov` … `screen-4.mov`.
 
 In the final video your face sits in a round bubble in the bottom corner while the screen plays,
 and fills the frame for the opening and closing lines.
@@ -71,15 +71,26 @@ Godavari invoice → drag the downloaded PDF into the box.
 > On the right, the playbook is a Hindsight mental model that rewrites itself as the team decides.
 > Delete the memory bank and the agent is back to day one. There are no hand-written rules."
 
+## SCREEN 4 · The clerk answers from Band (2:15 – 2:35)
+
+**Do:** Band desktop on the left half of the screen, the live site on the right. In the app, press
+**Next invoice** until a case stops for review. Wait for the `#N needs you` message in the
+ClearLedger room. In Band, tag ClearLedger and type `approve #N freight allowed under contract v1`.
+Back in the app, the case closes on its own.
+
+> "The clerk doesn't have to open our app. The agent posts the question in Band. She replies from
+> her phone or desktop with a decision and a reason, and that reason goes straight into Hindsight,
+> just like a decision made in the app."
+
 ---
 
-## FACE 3 · Why it's real (2:15 – 2:25)
+## FACE 3 · Why it's real (2:35 – 2:45)
 
 > "Money is never decided by the LLM. Matching is exact; memory supplies judgement; a human approves
 > anything new, conflicting, outdated or large. It costs well under a rupee per invoice, it starts in
 > shadow mode, and every number you saw comes from a replay you can run yourself."
 
-## FACE 4 · Close (2:25 – 2:30)
+## FACE 4 · Close (2:45 – 2:50)
 
 > "ClearLedger. Every invoice exception, learned once."
 

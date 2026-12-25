@@ -39,6 +39,10 @@ class LocalMemory:
         )
         self._docs[document_id] = (hit, timestamp)  # same document_id replaces, like Hindsight
 
+    def retain_many(self, items: list[dict]) -> None:
+        for item in items:
+            self.retain(**item)
+
     def recall(
         self,
         *,
@@ -51,16 +55,18 @@ class LocalMemory:
         wanted = set(tags)
         hits = [
             (hit, ts)
-            for hit, ts in self._docs.values()
+            for hit, ts in list(self._docs.values())
             if wanted.issubset(hit.tags) and ts <= as_of and hit.type in types
         ]
         hits.sort(key=lambda pair: pair[1], reverse=True)
         return [hit for hit, _ in hits]
 
     def reflect(self, *, query: str, tags: list[str]) -> Reflection:
-        hits = [h for h, _ in self._docs.values() if set(tags).issubset(h.tags)]
+        hits = [h for h, _ in list(self._docs.values()) if set(tags).issubset(h.tags)]
         if not hits:
             return Reflection(text="Nothing has been learned about this yet.")
+        if all(h.metadata.get("kind") == "antibody" for h in hits):
+            return Reflection(text=_fraud_summary(hits), cited_ids=tuple(h.id for h in hits))
         lines = "\n".join(f"- {h.text}" for h in hits[-8:])
         return Reflection(text=f"Recent memories:\n{lines}", cited_ids=tuple(h.id for h in hits))
 
@@ -89,3 +95,16 @@ class LocalMemory:
 
     def reset(self) -> None:
         self._docs.clear()
+
+
+def _fraud_summary(hits: list[MemoryHit]) -> str:
+    """Offline stand-in for Hindsight's explanation: the evidence as recorded, no insight."""
+    latest = hits[-1].metadata
+    evidence = [
+        h.metadata["evidence"] for h in hits if h.metadata["invoice_id"] == latest["invoice_id"]
+    ]
+    earlier = {
+        h.metadata["vendor_name"] for h in hits if h.metadata["invoice_id"] != latest["invoice_id"]
+    }
+    text = f"How it got through at {latest['vendor_name']}: {'. '.join(evidence)}."
+    return text + (f" Earlier thefts: {', '.join(sorted(earlier))}." if earlier else "")

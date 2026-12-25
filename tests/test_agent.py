@@ -37,14 +37,14 @@ def teach(
 
 
 def test_first_time_exception_is_escalated_as_novel():
-    agent = ApAgent(LocalMemory(), make_books())
+    agent = ApAgent(LocalMemory(), make_books(received=10_000))
     [exc] = agent.process(make_invoice(freight=80)).exceptions
     assert exc.decision.outcome is Outcome.ESCALATED
     assert "NOVEL" in exc.decision.flags
 
 
 def test_agent_learns_a_recurring_resolution_and_cites_it():
-    agent = ApAgent(LocalMemory(), make_books())
+    agent = ApAgent(LocalMemory(), make_books(received=10_000))
     teach(agent, 3, Resolution.APPROVE)
     case = agent.process(make_invoice(number="NEW", freight=82, on=TODAY + timedelta(days=5)))
     [exc] = case.exceptions
@@ -55,7 +55,7 @@ def test_agent_learns_a_recurring_resolution_and_cites_it():
 
 
 def test_without_memory_nothing_is_ever_learned():
-    agent = ApAgent(NullMemory(), make_books())
+    agent = ApAgent(NullMemory(), make_books(received=10_000))
     teach(agent, 5, Resolution.APPROVE)
     [exc] = agent.process(make_invoice(number="NEW", freight=80)).exceptions
     assert exc.decision.outcome is Outcome.ESCALATED
@@ -70,7 +70,7 @@ def test_contract_change_makes_old_precedents_stale():
         unit_prices={"BOX": 40.0},
         freight_included=True,
     )
-    agent = ApAgent(LocalMemory(), make_books(extra_contracts=[v2]))
+    agent = ApAgent(LocalMemory(), make_books(received=10_000, extra_contracts=[v2]))
     teach(agent, 4, Resolution.APPROVE)
     [exc] = agent.process(make_invoice(number="AFTER", freight=80, on=v2_from)).exceptions
     assert exc.decision.outcome is Outcome.ESCALATED
@@ -79,7 +79,7 @@ def test_contract_change_makes_old_precedents_stale():
 
 
 def test_variance_above_anything_approved_is_escalated():
-    agent = ApAgent(LocalMemory(), make_books())
+    agent = ApAgent(LocalMemory(), make_books(received=10_000))
     teach(agent, 4, Resolution.APPROVE, freight=60)  # 1.5%
     [exc] = agent.process(
         make_invoice(number="BIG", freight=200, on=TODAY + timedelta(5))
@@ -88,7 +88,7 @@ def test_variance_above_anything_approved_is_escalated():
 
 
 def test_rising_approved_prices_trigger_drift_guard():
-    agent = ApAgent(LocalMemory(), make_books())
+    agent = ApAgent(LocalMemory(), make_books(received=10_000))
     for i, price in enumerate([40.2, 40.36, 40.52, 40.68]):
         teach(agent, 1, Resolution.APPROVE, price=price, freight=0, start=TODAY + timedelta(days=i))
     [exc] = agent.process(
@@ -100,7 +100,7 @@ def test_rising_approved_prices_trigger_drift_guard():
 
 
 def test_conflicting_precedents_are_escalated():
-    agent = ApAgent(LocalMemory(), make_books())
+    agent = ApAgent(LocalMemory(), make_books(received=10_000))
     teach(agent, 2, Resolution.APPROVE)
     teach(agent, 2, Resolution.DISPUTE, start=TODAY + timedelta(days=2))
     [exc] = agent.process(
@@ -111,7 +111,7 @@ def test_conflicting_precedents_are_escalated():
 
 
 def test_duplicates_are_blocked_even_without_memory():
-    agent = ApAgent(NullMemory(), make_books())
+    agent = ApAgent(NullMemory(), make_books(received=10_000))
     agent.process(make_invoice())
     [exc] = agent.process(make_invoice(id_="again", on=TODAY + timedelta(days=6))).exceptions
     assert exc.exception.type is ExceptionType.DUPLICATE
@@ -120,7 +120,7 @@ def test_duplicates_are_blocked_even_without_memory():
 
 def test_overriding_a_decision_replaces_the_memory_instead_of_duplicating_it():
     memory = LocalMemory()
-    agent = ApAgent(memory, make_books())
+    agent = ApAgent(memory, make_books(received=10_000))
     case = agent.process(make_invoice(freight=80))
     [exc] = case.exceptions
     agent.resolve(case, exc, Resolution.APPROVE, by="Priya", note="ok", on=TODAY)
@@ -134,7 +134,7 @@ def test_memory_outage_escalates_instead_of_guessing():
         def recall(self, **_):
             raise ConnectionError("hindsight unreachable")
 
-    agent = ApAgent(Down(), make_books())
+    agent = ApAgent(Down(), make_books(received=10_000))
     [exc] = agent.process(make_invoice(freight=80)).exceptions
     assert exc.decision.outcome is Outcome.ESCALATED
     assert "MEMORY_DOWN" in exc.decision.flags

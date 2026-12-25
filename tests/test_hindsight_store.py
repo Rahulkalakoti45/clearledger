@@ -156,3 +156,24 @@ def test_pinned_client_runs_every_call_on_one_thread():
         assert set(pool.map(lambda _: client.retain(x=1), range(20))) == {"ok"}
     assert client.retain() == "ok"
     assert len(inner.threads) == 1 and threading.get_ident() not in inner.threads
+
+
+def test_retain_many_is_one_request_with_the_same_fields_as_retain():
+    client = FakeClient()
+    memory = HindsightMemory(client, "bank")
+    memory.retain_many([])
+    assert client.calls == []
+    item = {
+        "content": "c",
+        "document_id": "d1",
+        "tags": ["vendor:V01"],
+        "metadata": {"kind": "resolution"},
+        "timestamp": datetime(2026, 10, 1, 23, 59),
+        "context": "ctx",
+    }
+    memory.retain_many([item, item | {"document_id": "d2", "tags": ["antibody"]}])
+    [(name, args, kwargs)] = client.calls
+    assert (name, args) == ("retain_batch", ("bank",))
+    first, second = kwargs["items"]
+    assert first == item | {"observation_scopes": [["vendor:V01"]]}
+    assert second["document_id"] == "d2" and "observation_scopes" not in second

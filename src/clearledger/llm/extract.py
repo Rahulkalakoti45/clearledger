@@ -20,9 +20,10 @@ import re
 import time
 from collections.abc import Callable
 from datetime import date, datetime
+from typing import Annotated
 
 import httpx
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field
 
 from clearledger.domain.books import Books
 from clearledger.domain.models import Invoice, LineItem
@@ -34,26 +35,30 @@ class ExtractionError(RuntimeError):
     """The invoice could not be read reliably; a human must key it in."""
 
 
+Text = Annotated[str, Field(max_length=200)]
+Amount = Annotated[float, Field(ge=0, le=1e10, allow_inf_nan=False)]  # NaN passes every check
+
+
 class DraftLine(BaseModel):
-    description: str
-    hsn: str
-    qty: float
-    unit_price: float
-    gst_rate: float
+    description: Text
+    hsn: Text
+    qty: Annotated[float, Field(gt=0, le=1e7, allow_inf_nan=False)]
+    unit_price: Amount
+    gst_rate: Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)]
 
 
 class InvoiceDraft(BaseModel):
-    vendor_name: str
-    vendor_gstin: str
-    invoice_number: str
+    vendor_name: Text
+    vendor_gstin: Text
+    invoice_number: Text
     invoice_date: date
-    po_number: str
-    lines: list[DraftLine]
-    freight: float = 0.0
-    cgst: float = 0.0
-    sgst: float = 0.0
-    igst: float = 0.0
-    grand_total: float
+    po_number: Text
+    lines: list[DraftLine] = Field(min_length=1, max_length=500)
+    freight: Amount = 0.0
+    cgst: Amount = 0.0
+    sgst: Amount = 0.0
+    igst: Amount = 0.0
+    grand_total: Amount
 
 
 SYSTEM_PROMPT = (
@@ -103,7 +108,7 @@ class GroqExtractor:
                 _check_arithmetic(draft)
                 _check_grounded(draft, text)
                 return draft
-            except (json.JSONDecodeError, ValidationError, ValueError) as err:
+            except ValueError as err:  # includes JSON and validation errors
                 last_error = str(err)[:500]
                 log.info("extraction attempt %d rejected: %s", attempt, last_error)
                 messages.append({"role": "assistant", "content": reply})
@@ -138,7 +143,10 @@ class GroqExtractor:
             },
         )
         response.raise_for_status()
-        return response.json()["choices"][0]["message"]["content"]
+        try:
+            return response.json()["choices"][0]["message"]["content"] or ""
+        except (LookupError, TypeError) as err:
+            raise ValueError("the LLM sent no answer") from err
 
 
 def _check_arithmetic(draft: InvoiceDraft) -> None:
@@ -183,11 +191,18 @@ def _check_grounded(draft: InvoiceDraft, text: str) -> None:
 
 # ---- deterministic fallback -----------------------------------------------------------
 _NUM = r"([\d,]+\.?\d*)"
+_GAP = r"[ \t]+"  # never a newline: crossing lines made this quadratic on blank input
 
 
 def parse_known_layout(text: str) -> InvoiceDraft:
     """Parser for the layout our vendors use. Raises ExtractionError if it does not fit."""
+    try:
+        return _parse_known_layout(text)
+    except (ValueError, IndexError) as err:  # impossible date, totals that do not add up...
+        raise ExtractionError(f"the document does not read cleanly: {err}") from err
 
+
+def _parse_known_layout(text: str) -> InvoiceDraft:
     def find(pattern: str) -> str:
         m = re.search(pattern, text)
         if not m:
@@ -195,11 +210,12 @@ def parse_known_layout(text: str) -> InvoiceDraft:
         return m.group(1).strip()
 
     def money(label: str) -> float:
-        m = re.search(rf"^{label}\s+{_NUM}\s*$", text, re.MULTILINE)
+        m = re.search(rf"^{label}[ \t]+{_NUM}[ \t]*$", text, re.MULTILINE)
         return float(m.group(1).replace(",", "")) if m else 0.0
 
     line_re = re.compile(
-        rf"^(.{{1,44}}?)\s+(\d{{4}})\s+{_NUM}\s+{_NUM}\s+{_NUM}\s+{_NUM}\s*$", re.MULTILINE
+        rf"^(.{{1,44}}?){_GAP}(\d{{4}}){_GAP}{_NUM}{_GAP}{_NUM}{_GAP}{_NUM}{_GAP}{_NUM}[ \t]*$",
+        re.MULTILINE,
     )
     lines = [
         DraftLine(

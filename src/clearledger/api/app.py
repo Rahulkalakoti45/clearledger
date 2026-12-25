@@ -9,14 +9,19 @@ import json
 import logging
 import threading
 from pathlib import Path
+from typing import Annotated, Literal
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 
 from clearledger.agent.dossier import build_dossier
-from clearledger.agent.service import CaseStatus
+from clearledger.agent.service import AGENT_NAME, CaseStatus
+from clearledger.api.errors import memory_unavailable
+from clearledger.api.heist import heist_router
+from clearledger.api.security import SecurityMiddleware, costly
 from clearledger.api.views import case_detail, case_summary
 from clearledger.config import Settings, build_memory
 from clearledger.data.documents import overcharged_copy, render_invoice_text
@@ -30,34 +35,54 @@ from clearledger.llm.extract import (
     draft_to_invoice,
     extract_invoice,
 )
-from clearledger.simulation.session import IntakeError, Simulation
+from clearledger.simulation.session import ForbiddenDecision, IntakeError, Simulation
 
 log = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parents[3]
 WEB_DIR = ROOT / "web"
 EVAL_RESULTS = ROOT / "eval" / "results" / "results.json"
-MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+REDTEAM_RESULTS = ROOT / "eval" / "results" / "redteam.json"
+MAX_INVOICE_CHARS = 60_000
+
+
+def _not_the_agent(name: str) -> str:
+    # The agent's own decisions are weighed and reported differently from a person's.
+    if name.casefold() == AGENT_NAME.casefold():
+        raise ValueError("this name is reserved for the agent")
+    return name
+
+
+ClerkName = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=80),
+    AfterValidator(_not_the_agent),
+]
+Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]
 
 
 class StepRequest(BaseModel):
-    count: int = Field(1, ge=1, le=500)
+    count: int = Field(1, ge=1, le=100)
     autopilot: bool = False
 
 
 class ResolveRequest(BaseModel):
     exception_type: str
     resolution: Resolution
-    clerk: str = "Priya Sharma"
-    note: str = Field(min_length=3, max_length=500)
+    clerk: ClerkName = "Priya Sharma"
+    note: Reason
 
 
 class AskRequest(BaseModel):
-    question: str = Field(min_length=3, max_length=500)
+    question: Reason
     vendor_id: str | None = None
 
 
+class FraudReport(BaseModel):
+    clerk: ClerkName = "Priya Sharma"
+
+
 class ResetRequest(BaseModel):
-    memory: str | None = None  # hindsight | local | none
+    memory: Literal["hindsight", "local", "none"] | None = None
 
 
 class Workbench:
@@ -120,15 +145,18 @@ class Workbench:
 
 
 settings = Settings.from_env()
-app = FastAPI(title="ClearLedger", version="0.1.0")
+app = FastAPI(title="ClearLedger", version="0.1.0", docs_url=None, redoc_url=None, openapi_url=None)
+app.add_middleware(SecurityMiddleware, access_code=settings.access_code)
 _bench: Workbench | None = None
+_bench_lock = threading.Lock()
 
 
 def bench() -> Workbench:
     global _bench
-    if _bench is None:
-        _bench = Workbench(settings)
-    return _bench
+    with _bench_lock:  # two first visitors must not both build it (each build wipes the bank)
+        if _bench is None:
+            _bench = Workbench(settings)
+        return _bench
 
 
 @app.get("/api/state")
@@ -193,29 +221,51 @@ def resolve(invoice_id: str, req: ResolveRequest) -> dict:
                 invoice_id, req.exception_type, req.resolution, req.clerk, req.note
             )
         except KeyError as err:
-            raise HTTPException(404, str(err)) from err
+            raise HTTPException(404, "unknown invoice or exception") from err
+        except ForbiddenDecision as err:
+            raise HTTPException(409, str(err)) from err
+        except Exception as err:
+            raise memory_unavailable(err) from err
     if wb.band:
         wb.band.later(wb.band.closed_elsewhere, invoice_id, req.exception_type, req.clerk)
     return case_detail(case, wb.sim.books)
 
 
-@app.post("/api/ask")
+@app.post("/api/cases/{invoice_id}/report-fraud")
+def report_fraud(invoice_id: str, req: FraudReport) -> dict:
+    """A cleared invoice turned out to be fraud: heal the memory and learn an antibody."""
+    wb = bench()
+    with wb.lock:
+        try:
+            case = wb.sim.case(invoice_id)
+        except KeyError as err:
+            raise HTTPException(404, f"unknown invoice {invoice_id}") from err
+        if not case.cleared:
+            raise HTTPException(409, "only an invoice cleared for payment can be reported")
+        try:
+            wb.sim.report_fraud(invoice_id, req.clerk)
+        except Exception as err:
+            raise memory_unavailable(err) from err
+        return case_detail(case, wb.sim.books)
+
+
+@app.post("/api/ask", dependencies=[Depends(costly)])
 def ask(req: AskRequest) -> dict:
     wb = bench()
     try:
         return {"answer": wb.sim.agent.ask(req.question, req.vendor_id)}
-    except Exception as err:  # noqa: BLE001
-        raise HTTPException(502, f"memory unavailable: {err}") from err
+    except Exception as err:
+        raise memory_unavailable(err) from err
 
 
-@app.post("/api/reset")
+@app.post("/api/reset", dependencies=[Depends(costly)])
 def reset(req: ResetRequest) -> dict:
     wb = bench()
     with wb.lock:
         try:
             wb.reset(req.memory)
-        except Exception as err:  # noqa: BLE001
-            raise HTTPException(502, f"could not start memory backend: {err}") from err
+        except Exception as err:
+            raise memory_unavailable(err) from err
     return {"memory": wb.sim.memory.name}
 
 
@@ -281,28 +331,34 @@ def sample_pdf(invoice_id: str, overcharge: bool = False) -> Response:
     )
 
 
-@app.post("/api/invoices/upload")
+@app.post("/api/invoices/upload", dependencies=[Depends(costly)])
 async def upload_invoice(request: Request) -> dict:
     """Upload a PDF or text invoice: read (LLM or parser) -> match -> recall -> decide."""
     body = await request.body()
+    # Reading can take a minute with the LLM; off the event loop, other visitors are served.
+    return await run_in_threadpool(_process_upload, body)
+
+
+def _process_upload(body: bytes) -> dict:
     if not body:
         raise HTTPException(400, "empty upload")
-    if len(body) > MAX_UPLOAD_BYTES:
-        raise HTTPException(413, "invoice files are limited to 5 MB")
-    wb = bench()
     try:
         text = pdf_to_text(body) if body[:5] == b"%PDF-" else body.decode("utf-8")
-    except Exception as err:  # noqa: BLE001
-        raise HTTPException(422, f"could not read the file: {err}") from err
+    except Exception as err:  # pypdf raises many types on damaged files
+        log.info("unreadable upload: %s", err)
+        raise HTTPException(422, "could not read this file; send it to manual entry") from err
     if not text.strip():
         raise HTTPException(422, "no text found; a scanned image needs OCR - send to manual entry")
-    with wb.lock:
-        try:
-            draft, method = extract_invoice(text, wb.extractor)
+    if len(text) > MAX_INVOICE_CHARS:
+        raise HTTPException(422, "too much text for an invoice; send it to manual entry")
+    wb = bench()
+    try:
+        draft, method = extract_invoice(text, wb.extractor)
+        with wb.lock:
             invoice = draft_to_invoice(draft, wb.sim.books, invoice_id="upload")
             case = wb.sim.ingest(invoice, read_by=method)
-        except (ExtractionError, IntakeError) as err:
-            raise HTTPException(422, f"needs manual entry: {err}") from err
+    except (ExtractionError, IntakeError) as err:
+        raise HTTPException(422, f"needs manual entry: {err}") from err
     wb.escalate(case)
     return case_detail(case, wb.sim.books) | {"extracted_text": text[:4000]}
 
@@ -312,14 +368,13 @@ def vendor_dossier(vendor_id: str) -> dict:
     wb = bench()
     if vendor_id not in wb.sim.books.vendors:
         raise HTTPException(404, "unknown vendor")
-    as_of = max((c.invoice.invoice_date for c in wb.sim.cases), default=wb.world.start)
     try:
-        return build_dossier(wb.sim.memory, wb.sim.books, vendor_id, as_of)
-    except Exception as err:  # noqa: BLE001
-        raise HTTPException(502, f"memory unavailable: {err}") from err
+        return build_dossier(wb.sim.memory, wb.sim.books, vendor_id, wb.sim.today)
+    except Exception as err:
+        raise memory_unavailable(err) from err
 
 
-@app.get("/api/vendors/{vendor_id}/playbook")
+@app.get("/api/vendors/{vendor_id}/playbook", dependencies=[Depends(costly)])
 def vendor_playbook(vendor_id: str) -> dict:
     wb = bench()
     if vendor_id not in wb.sim.books.vendors:
@@ -327,8 +382,11 @@ def vendor_playbook(vendor_id: str) -> dict:
     vendor = wb.sim.books.vendor(vendor_id)
     try:
         return {"text": wb.sim.memory.playbook(vendor_id=vendor_id, vendor_name=vendor.name).text}
-    except Exception as err:  # noqa: BLE001
-        raise HTTPException(502, f"memory unavailable: {err}") from err
+    except Exception as err:
+        raise memory_unavailable(err) from err
+
+
+app.include_router(heist_router(lambda: settings, bench, REDTEAM_RESULTS))
 
 
 @app.get("/")
@@ -339,6 +397,11 @@ def landing() -> FileResponse:
 @app.get("/app")
 def workbench() -> FileResponse:
     return FileResponse(WEB_DIR / "index.html")
+
+
+@app.get("/heist")
+def heist_page() -> FileResponse:
+    return FileResponse(WEB_DIR / "heist.html")
 
 
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")

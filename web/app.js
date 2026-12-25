@@ -117,7 +117,9 @@ function caseHtml(c) {
     <table><thead><tr><th>Item</th><th class="num">Billed qty</th><th class="num">Received</th><th class="num">Rate</th><th class="num">PO rate</th><th class="num">GST</th><th class="num">Amount</th></tr></thead>
       <tbody>${lines}</tbody></table>
     <pre class="doc">${esc(c.document_text)}</pre></details>
-    ${exc}`;
+    ${exc}
+    ${c.fraud_reported_by ? `<p class="stale-note">Reported as fraud by ${esc(c.fraud_reported_by)}. Its approval no longer counts as a precedent.</p>`
+      : c.cleared ? `<details class="report"><summary class="muted">This turned out to be fraud?</summary><p class="muted small">Its approval is removed from memory. If it carries a known kind of warning sign, the agent will stop that trick at every vendor.</p><button id="btn-fraud">Report as fraud</button></details>` : ""}`;
 }
 
 function exceptionHtml(c, e) {
@@ -129,6 +131,7 @@ function exceptionHtml(c, e) {
   const verdictText = byAgent
     ? `Resolved by the agent: ${e.final}${cited ? `<span class="mem-badge">✦ from ${cited} memories</span>` : ""}`
     : done ? `Resolved by ${esc(e.resolved_by)}: ${e.final}`
+    : e.known_fraud ? "Stopped · this trick has been used before"
     : d.recommended ? `Needs you · agent suggests ${d.recommended}`
     : d.flags.includes("STALE_PRECEDENTS") ? "Needs you · the old precedents no longer apply"
     : d.flags.includes("MEMORY_DOWN") ? "Needs you · memory is unavailable"
@@ -175,6 +178,14 @@ function exceptionHtml(c, e) {
 }
 
 function wireCase(c) {
+  if ($("#btn-fraud")) $("#btn-fraud").onclick = async () => {
+    busy(true);
+    try {
+      await api(`/api/cases/${encodeURIComponent(c.invoice_id)}/report-fraud`, {});
+      await refresh();
+      await openCase(c.invoice_id);
+    } catch (err) { alert(err.message); } finally { busy(false); }
+  };
   for (const a of document.querySelectorAll(".to-dossier")) a.onclick = (ev) => { ev.preventDefault(); openDossier(a.dataset.vendor); };
   for (const box of document.querySelectorAll(".decide")) {
     for (const btn of box.querySelectorAll("button")) {
@@ -489,7 +500,7 @@ async function endStory() {
   $("#story-end").classList.remove("hidden");
 }
 
-$("#btn-story").onclick = startStory;
+$("#btn-story").onclick = $("#empty-story").onclick = startStory;
 $("#story-next").onclick = () => story?.next?.();
 $("#story-exit").onclick = () => { if (story) { story.stopped = true; story.next?.(); } };
 $("#end-try").onclick = async () => {
@@ -504,7 +515,7 @@ $("#end-try").onclick = async () => {
 $("#end-replay").onclick = () => { $("#story-end").classList.add("hidden"); location.search = "?story=1"; };
 $("#story-end").onclick = (ev) => { if (ev.target.id === "story-end") $("#story-end").classList.add("hidden"); };
 
-$("#btn-next").onclick = () => step(1, false);
+$("#btn-next").onclick = $("#empty-next").onclick = () => step(1, false);
 $("#btn-ff").onclick = () => step(28, true);
 $("#btn-reset").onclick = async () => {
   if (!confirm(`Start over with "${$("#sel-memory").value}" memory? This wipes the memory bank.`)) return;

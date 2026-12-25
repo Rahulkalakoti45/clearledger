@@ -44,6 +44,10 @@ class MemoryStore(Protocol):
         context: str,
     ) -> None: ...
 
+    def retain_many(self, items: list[dict]) -> None:
+        """Store several memories in one call. Each item holds the arguments of `retain`."""
+        ...
+
     def recall(
         self,
         *,
@@ -69,6 +73,9 @@ class NullMemory:
     name = "none"
 
     def retain(self, **_: object) -> None:
+        return None
+
+    def retain_many(self, items: list[dict]) -> None:
         return None
 
     def recall(self, **_: object) -> list[MemoryHit]:

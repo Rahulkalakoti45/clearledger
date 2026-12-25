@@ -46,6 +46,25 @@ CLEARLEDGER_BANK=clearledger-eval clearledger eval --memory hindsight --modes cl
   --out eval/results/hindsight
 ```
 
+## Rob the Agent
+
+Open **`/heist`** and try to steal from the agent. Attacking our own agent turned up two real
+holes in its memory: stolen logins can teach it bad habits, and a made-up GSTIN passes at a
+vendor with several branches. Each kind of trick works once. When the theft is reported, the
+planted approvals are removed from memory and the trick is stored as an **antibody** that
+protects every vendor. Hindsight then explains the theft in its own words (`reflect` over every
+confirmed fraud) and links it to earlier ones. That text is for people: no decision uses it.
+
+| Agent | Round 1 got through | Round 2 got through |
+|---|---|---|
+| Copies the past | 19 of 28 | 18 of 28 |
+| ClearLedger, thefts never reported | 16 of 28 | 16 of 28 |
+| **ClearLedger, thefts reported** | **2 of 28** | **0 of 28** |
+
+No false alarms on the 90 honest days (synthetic data, offline memory). Reproduce with
+`clearledger redteam`. Pitch, demo script and known limits:
+[docs/rob-the-agent.md](docs/rob-the-agent.md).
+
 ## How it works
 
 ```
@@ -146,7 +165,10 @@ Details: [docs/architecture.md](docs/architecture.md) · How Hindsight is used:
 | Groq rate limit (free tier) | Waits as told by `Retry-After`, then retries |
 | Uploaded invoice for an unknown PO or vendor | Rejected to manual entry with the reason; nothing is guessed |
 | Scanned image PDF with no text layer | Rejected to manual entry (OCR is out of scope) |
-| Same document uploaded twice | Second copy `BLOCK`ed as a duplicate |
+| Same document uploaded twice | Second copy `BLOCK`ed as a duplicate; nobody can approve it |
+| Goods on an order billed again under a new number | Escalate: already billed |
+| Vendor bills another vendor's purchase order | Rejected to manual entry |
+| GST amounts higher than the lines add up to | Escalate as `TAX_RATE_MISMATCH` |
 
 ## Real-world feasibility
 
@@ -191,7 +213,7 @@ data model is ready for them); the demo workbench is single-tenant.
 
 ```bash
 pip install -e ".[dev]"
-make test                      # 60 tests, offline
+make test                      # 121 tests, offline
 make eval                      # 90-day replay with the offline memory double
 ```
 
@@ -233,6 +255,17 @@ src/clearledger/
 web/            landing page + single-page workbench (no build step)
 tests/          unit, behaviour, contract and end-to-end tests
 ```
+
+## Security
+
+- `clearledger serve` listens on this computer only. `--host 0.0.0.0` opens it to the network.
+- Set `CLEARLEDGER_ACCESS_CODE` to ask every visitor for a code. Without it, anyone who can
+  open the site can use and reset the workbench, which is what a public demo needs.
+- Writes from other websites are refused, bodies are limited to 5 MB, and calls that cost
+  credits share a limit of 40 a minute.
+- Clerk names are typed, not verified. Real use needs company sign-in in front of the app.
+
+Each finding from the security review is a test in `tests/test_security.py`.
 
 ## Data
 

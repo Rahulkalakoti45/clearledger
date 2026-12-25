@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Rob the agent · ClearLedger</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="stylesheet" href="/static/heist.css" />
+</head>
+<body>
+  <div class="aurora" aria-hidden="true"></div>
+  <header class="topbar">
+    <div class="brand"><a href="/" class="logo">CL</a><h1><a href="/">ClearLedger</a></h1></div>
+    <span class="chip" id="memory"></span><div class="actions"><a class="plain" href="/app">Workbench</a><button id="reset" class="ghost" disabled>Start over</button></div>
+  </header>
+
+  <main class="heist">
+    <section class="intro">
+      <h2>Rob the agent.</h2>
+      <p>This AI approves supplier bills by remembering what people approved before. You are the thief. Steal from it once, then see if you can do it again.</p>
+    </section>
+
+    <section class="score" aria-live="polite">
+      <div><span>Stolen from an AI that copies the past</span><b id="s-naive">₹0</b></div>
+      <div><span>Stolen from ClearLedger</span><b id="s-clear">₹0</b></div>
+      <div><span>Warning signs it now acts on</span><b id="s-anti">0 of 3</b></div>
+    </section>
+
+    <div class="stage">
+      <form class="panel plan" id="plan">
+        <h3 id="lead-title"></h3>
+        <p id="lead-pitch"></p>
+        <button class="primary" id="go" disabled>Getting ready…</button>
+        <details id="adjust"><summary>Change the vendor<span id="or-amount"> or amount</span></summary>
+          <label for="vendor">Vendor</label>
+          <select id="vendor"></select>
+          <div id="knob-row" hidden><label for="knob"><span id="knob-label"></span><output id="knob-out"></output></label>
+            <input type="range" id="knob" /></div>
+        </details>
+        <details id="more"><summary>Try a different trick</summary>
+          <div id="tricks" role="radiogroup" aria-label="Trick"></div>
+        </details>
+      </form>
+      <section class="panel result" id="result" aria-live="polite"><p class="waiting">Getting both AIs ready. With live Hindsight this can take about 15 seconds…</p></section>
+    </div>
+
+    <section class="lower">
+      <div class="panel"><h3>What it has learned from thieves</h3><div id="antibodies"></div></div>
+      <div class="panel"><h3>Your attempts</h3><ol id="log"></ol></div>
+    </section>
+
+    <section class="panel bench" id="bench" hidden></section>
+  </main>
+  <script src="/static/heist.js"></script>
+</body>
+</html>

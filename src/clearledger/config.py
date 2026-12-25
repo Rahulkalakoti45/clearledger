@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from clearledger.memory.base import MemoryStore, NullMemory
 
@@ -12,16 +12,17 @@ from clearledger.memory.base import MemoryStore, NullMemory
 class Settings:
     memory_backend: str  # hindsight | local | none
     hindsight_url: str
-    hindsight_api_key: str | None
+    hindsight_api_key: str | None = field(repr=False)  # keys never reach a log
     bank_id: str
-    groq_api_key: str | None
+    groq_api_key: str | None = field(repr=False)
     groq_model: str
     groq_base_url: str
     seed: int
-    band_api_key: str | None = None
+    band_api_key: str | None = field(default=None, repr=False)
     band_url: str = "https://app.band.ai/api/v1/agent"
     band_chat_id: str | None = None
     band_human_id: str | None = None
+    access_code: str | None = field(default=None, repr=False)
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -38,6 +39,7 @@ class Settings:
             band_url=os.getenv("BAND_API_URL", "https://app.band.ai/api/v1/agent"),
             band_chat_id=os.getenv("BAND_CHAT_ID") or None,
             band_human_id=os.getenv("BAND_HUMAN_ID") or None,
+            access_code=os.getenv("CLEARLEDGER_ACCESS_CODE") or None,
         )
 
 

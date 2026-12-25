@@ -49,6 +49,10 @@ DIRECTIVES = {
 }
 
 
+def _vendor_scopes(tags: list[str]) -> list[list[str]] | None:
+    return [[t] for t in tags if t.startswith("vendor:")] or None
+
+
 class PinnedClient:
     """Runs every call of the wrapped client on one dedicated thread.
 
@@ -116,7 +120,6 @@ class HindsightMemory:
         timestamp: datetime,
         context: str,
     ) -> None:
-        vendor_scopes = [[t] for t in tags if t.startswith("vendor:")]
         self._client.retain(
             self.bank_id,
             content,
@@ -125,8 +128,18 @@ class HindsightMemory:
             document_id=document_id,
             metadata=metadata,
             tags=tags,
-            observation_scopes=vendor_scopes or None,
+            observation_scopes=_vendor_scopes(tags),
         )
+
+    def retain_many(self, items: list[dict]) -> None:
+        """One request, so it takes about as long as a single `retain`."""
+        if not items:
+            return
+        batch = []
+        for item in items:
+            scopes = _vendor_scopes(item["tags"])
+            batch.append(item | ({"observation_scopes": scopes} if scopes else {}))
+        self._client.retain_batch(self.bank_id, items=batch)
 
     def recall(
         self,
@@ -193,7 +206,7 @@ class HindsightMemory:
         try:
             try:
                 self._client.refresh_mental_model(self.bank_id, mm_id)
-            except Exception:  # noqa: BLE001 - not created yet
+            except Exception:  # not created yet
                 self._client.create_mental_model(
                     self.bank_id,
                     name=f"AP playbook: {vendor_name}",
@@ -204,13 +217,13 @@ class HindsightMemory:
             model = self._client.get_mental_model(self.bank_id, mm_id, detail="content")
             if getattr(model, "content", None):
                 return Reflection(text=model.content)
-        except Exception as err:  # noqa: BLE001
+        except Exception as err:
             log.info("mental model unavailable for %s, using reflect: %s", vendor_id, err)
         return self.reflect(query=question, tags=[f"vendor:{vendor_id}"])
 
     def reset(self) -> None:
         try:
             self._client.delete_bank(self.bank_id)
-        except Exception:  # noqa: BLE001 - a missing bank is fine
+        except Exception:  # a missing bank is fine
             log.info("bank %s did not exist", self.bank_id)
         self.ensure_bank()

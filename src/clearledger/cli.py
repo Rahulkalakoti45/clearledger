@@ -2,6 +2,7 @@
 
 clearledger generate            write the synthetic world to data/synthetic/world.json
 clearledger eval [--memory M]   replay 90 days under three agents, write eval/results/
+clearledger redteam             attack the agent, write eval/results/redteam.json
 clearledger serve               start the web workbench on :8000
 """
 
@@ -9,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import sys
 from pathlib import Path
 
@@ -17,6 +19,16 @@ from clearledger.data.generator import generate_world
 from clearledger.eval.replay import MODES, render_summary, run_mode, save_reports
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def load_env_file(path: Path) -> None:
+    """Read KEY=value lines. Variables already set in the environment win."""
+    if not path.exists():
+        return
+    for line in path.read_text().splitlines():
+        key, sep, value = line.strip().partition("=")
+        if sep and not key.startswith("#"):
+            os.environ.setdefault(key.strip(), value.strip().strip("\"'"))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -43,11 +55,21 @@ def main(argv: list[str] | None = None) -> int:
         default=ROOT / "eval" / "results",
         help="where to write results.json, summary.md and the learning curve",
     )
+    red = sub.add_parser("redteam", help="attack the agent and measure what gets through")
+    red.add_argument("--seed", type=int, default=None)
+    red.add_argument("--out", type=Path, default=ROOT / "eval" / "results")
     srv = sub.add_parser("serve", help="run the web workbench")
     srv.add_argument("--port", type=int, default=8000)
+    srv.add_argument(
+        "--host",
+        default="127.0.0.1",
+        help="0.0.0.0 lets other devices on the network in (containers need it)",
+    )
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    if args.cmd == "serve":
+        load_env_file(ROOT / ".env")
     settings = Settings.from_env()
     seed = getattr(args, "seed", None) or settings.seed
 
@@ -85,10 +107,18 @@ def main(argv: list[str] | None = None) -> int:
         print(f"results: {out}")
         return 0
 
+    if args.cmd == "redteam":
+        from clearledger.eval.redteam import render_redteam, run_redteam, save_redteam
+
+        results = run_redteam(generate_world(seed))
+        print(render_redteam(results))
+        print(f"results: {save_redteam(results, args.out)}")
+        return 0
+
     if args.cmd == "serve":
         import uvicorn
 
-        uvicorn.run("clearledger.api.app:app", host="0.0.0.0", port=args.port)
+        uvicorn.run("clearledger.api.app:app", host=args.host, port=args.port)
         return 0
     return 1
 

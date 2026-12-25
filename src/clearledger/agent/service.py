@@ -177,15 +177,24 @@ class ApAgent:
         self.books.set_void(case.invoice.id, True)
         return antibodies
 
-    def learn_contract(self, contract: Contract) -> None:
-        vendor = self.books.vendor(contract.vendor_id)
-        self.memory.retain(
-            content=contract_content(vendor, contract),
-            document_id=contract_document_id(contract),
-            tags=[vendor_tag(vendor.id)],
-            metadata={"kind": "contract", "vendor_id": vendor.id, "version": str(contract.version)},
-            timestamp=end_of_day(contract.effective_from),
-            context="Vendor contract terms",
+    def learn_contracts(self, contracts: list[Contract]) -> None:
+        """Stored in one request: on day 1 every vendor's contract is new."""
+        self.memory.retain_many(
+            [
+                {
+                    "content": contract_content(self.books.vendor(c.vendor_id), c),
+                    "document_id": contract_document_id(c),
+                    "tags": [vendor_tag(c.vendor_id)],
+                    "metadata": {
+                        "kind": "contract",
+                        "vendor_id": c.vendor_id,
+                        "version": str(c.version),
+                    },
+                    "timestamp": end_of_day(c.effective_from),
+                    "context": "Vendor contract terms",
+                }
+                for c in contracts
+            ]
         )
 
     def ask(self, question: str, vendor_id: str | None = None) -> str:

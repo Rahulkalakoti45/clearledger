@@ -6,6 +6,7 @@ Used by both the eval (headless, the ground truth plays the clerk) and the web d
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -18,6 +19,8 @@ from clearledger.data.world import World
 from clearledger.domain.errors import ForbiddenDecision
 from clearledger.domain.models import ExceptionType, Invoice, Resolution
 from clearledger.memory.base import MemoryStore
+
+log = logging.getLogger(__name__)
 
 
 class IntakeError(ValueError):
@@ -172,9 +175,17 @@ class Simulation:
                 return case
         raise KeyError(invoice_id)
 
-    def _learn_new_contracts(self, today) -> None:
-        for contract in self.world.contracts:
-            key = (contract.vendor_id, contract.version)
-            if contract.effective_from <= today and key not in self._learned_contracts:
-                self.agent.learn_contract(contract)
-                self._learned_contracts.add(key)
+    def _learn_new_contracts(self, today: date) -> None:
+        new = [
+            c
+            for c in self.world.contracts
+            if c.effective_from <= today and (c.vendor_id, c.version) not in self._learned_contracts
+        ]
+        if not new:
+            return
+        try:
+            self.agent.learn_contracts(new)
+        except Exception as err:  # decisions read contracts from the books, so work goes on
+            log.warning("contracts not stored, will retry with the next invoice: %s", err)
+            return
+        self._learned_contracts.update((c.vendor_id, c.version) for c in new)

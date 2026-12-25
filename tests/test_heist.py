@@ -10,10 +10,11 @@ import pytest
 from conftest import TODAY, make_books, make_invoice
 from fastapi.testclient import TestClient
 
+from clearledger.agent.case import CaseFile, CaseStatus
 from clearledger.agent.immunity import Antibody, SignalKind
-from clearledger.agent.service import ApAgent, CaseFile, CaseStatus
+from clearledger.agent.service import ApAgent
 from clearledger.api import app as api_module
-from clearledger.api.views import plain_reasons
+from clearledger.api.heist_views import plain_reasons
 from clearledger.cli import load_env_file
 from clearledger.domain.models import Resolution
 from clearledger.eval.redteam import run_redteam

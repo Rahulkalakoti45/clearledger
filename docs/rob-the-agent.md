@@ -39,7 +39,7 @@ anyway, because a human always decides those: a good moment if they get greedy.
 4. It then retains an **antibody** with no vendor tag. Next time the signal appears, at any
    vendor, `recall` finds the antibody and the invoice goes to a human, citing the first theft.
 
-Code: `agent/immunity.py`, `ApAgent.report_fraud`, `simulation/heist.py`, `eval/redteam.py`.
+Code: `agent/immunity.py`, `agent/fraud.py`, `simulation/heist.py`, `eval/redteam.py`.
 
 ## Results (`clearledger redteam`, offline memory)
 

@@ -243,17 +243,18 @@ Live deployment (Render + Hindsight Cloud, one blueprint): [docs/deploy.md](docs
 
 ```
 src/clearledger/
-  domain/       models (Invoice, PO, GRN, Contract), time-aware Books
+  domain/       models (Invoice, PO, GRN, Contract), time-aware Books, forbidden decisions
   matching/     deterministic 3-way match + GST checks
-  memory/       MemoryStore port; Hindsight adapter, offline double, null; record format
-  agent/        precedent analysis, guardrail policy, ApAgent service, vendor dossier
+  memory/       MemoryStore port; Hindsight adapter, offline double, layered store, records
+  agent/        service (decide, learn), precedents, policy, case; immunity + fraud
+                (signals, antibodies, healing); modes (the agents compared), dossier
   llm/          Groq invoice extraction with validation, retries, fallback
-  data/         synthetic 90-day world with ground truth; invoice text and PDF rendering
-  simulation/   replays the world through the agent (eval and demo share it)
-  eval/         three-agent replay, metrics, SVG learning curve
-  api/          FastAPI: landing page (/), workbench (/app), JSON API (/api)
-web/            landing page + single-page workbench (no build step)
-tests/          unit, behaviour, contract and end-to-end tests
+  data/         synthetic 90-day world: world (builder), vendors (their habits), documents, PDF
+  simulation/   session (replays the world), heist (attacks the agent)
+  eval/         three-agent replay, red-team benchmark, metrics, learning curve
+  api/          FastAPI: cases, documents, heist and pages routes; workbench state; security
+web/            landing page, workbench/ and heist page, common.js (no build step)
+tests/          unit, behaviour, contract, security and end-to-end tests
 ```
 
 ## Security

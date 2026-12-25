@@ -11,9 +11,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 
+from clearledger.agent import fraud
+from clearledger.agent.case import CaseFile
 from clearledger.agent.immunity import Antibody
-from clearledger.agent.service import CaseFile
-from clearledger.data.generator import World
+from clearledger.agent.modes import MODES
+from clearledger.data.world import World
 from clearledger.domain.books import HSN_GST_RATES
 from clearledger.domain.models import (
     ExceptionType,
@@ -23,7 +25,6 @@ from clearledger.domain.models import (
     PurchaseOrder,
     Resolution,
 )
-from clearledger.eval.replay import MODES
 from clearledger.memory.base import MemoryStore
 from clearledger.memory.layered import LayeredMemory, WriteBuffer
 from clearledger.memory.local_store import LocalMemory
@@ -235,8 +236,8 @@ class Arena:
         """Ask memory how a reported theft worked. None if there was nothing to learn."""
         attempt = self._attempt(attempt_id)
         if attempt.explanation is None and attempt.antibodies:
-            attempt.explanation = self.sims["clearledger"].agent.explain_fraud(
-                attempt.antibodies[0]
+            attempt.explanation = fraud.explain(
+                self.sims["clearledger"].agent.memory, attempt.antibodies[0]
             )
         return attempt.explanation
 

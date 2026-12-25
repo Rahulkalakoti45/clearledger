@@ -5,7 +5,8 @@ from datetime import date
 import pytest
 
 from clearledger.api.security import costly
-from clearledger.data.generator import World, generate_world
+from clearledger.data.generator import generate_world
+from clearledger.data.world import World
 from clearledger.domain.books import Books
 from clearledger.domain.models import (
     Contract,

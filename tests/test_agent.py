@@ -6,8 +6,9 @@ from datetime import date, timedelta
 
 from conftest import TODAY, make_books, make_invoice
 
+from clearledger.agent.case import AGENT_NAME
 from clearledger.agent.policy import Outcome
-from clearledger.agent.service import AGENT_NAME, ApAgent
+from clearledger.agent.service import ApAgent
 from clearledger.domain.models import Contract, ExceptionType, Resolution
 from clearledger.memory.base import NullMemory
 from clearledger.memory.local_store import LocalMemory
@@ -141,6 +142,6 @@ def test_memory_outage_escalates_instead_of_guessing():
 
 
 def case_end(day: date):
-    from clearledger.agent.service import end_of_day
+    from clearledger.memory.records import end_of_day
 
     return end_of_day(day)

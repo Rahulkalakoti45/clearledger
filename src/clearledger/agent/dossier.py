@@ -11,11 +11,11 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import date
 
+from clearledger.agent.case import AGENT_NAME
 from clearledger.agent.precedents import build_precedents
-from clearledger.agent.service import AGENT_NAME, end_of_day
 from clearledger.domain.books import Books
 from clearledger.memory.base import MemoryStore
-from clearledger.memory.records import ResolutionRecord, vendor_tag
+from clearledger.memory.records import ResolutionRecord, end_of_day, vendor_tag
 
 AUTONOMOUS, LEARNING = "autonomous", "learning"
 

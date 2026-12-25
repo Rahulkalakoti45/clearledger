@@ -13,6 +13,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from clearledger.api import app as api
+from clearledger.api.pages import WEB_DIR
 from clearledger.api.security import MAX_BODY_BYTES, SecurityMiddleware
 from clearledger.config import Settings
 from clearledger.data.documents import render_invoice_text
@@ -196,7 +197,7 @@ def test_every_response_has_security_headers(client, page):
 
 
 def test_pages_have_no_inline_scripts_for_the_policy_to_block():
-    for page in api.WEB_DIR.glob("*.html"):
+    for page in WEB_DIR.glob("*.html"):
         html = page.read_text()
         assert not re.search(r"\son\w+=", html), page.name
         assert not re.search(r"<script(?![^>]*\bsrc=)", html), page.name

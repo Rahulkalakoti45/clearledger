@@ -12,11 +12,14 @@ import argparse
 import logging
 import os
 import sys
+from functools import partial
 from pathlib import Path
 
+from clearledger.agent.modes import MODES
 from clearledger.config import Settings, build_memory
 from clearledger.data.generator import generate_world
-from clearledger.eval.replay import MODES, render_summary, run_mode, save_reports
+from clearledger.eval.redteam import render_redteam, run_redteam, save_redteam
+from clearledger.eval.replay import RESULTS_DIR, render_summary, run_mode, save_reports
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -31,7 +34,7 @@ def load_env_file(path: Path) -> None:
             os.environ.setdefault(key.strip(), value.strip().strip("\"'"))
 
 
-def main(argv: list[str] | None = None) -> int:
+def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="clearledger",
         description=__doc__,
@@ -52,12 +55,12 @@ def main(argv: list[str] | None = None) -> int:
     ev.add_argument(
         "--out",
         type=Path,
-        default=ROOT / "eval" / "results",
+        default=RESULTS_DIR,
         help="where to write results.json, summary.md and the learning curve",
     )
     red = sub.add_parser("redteam", help="attack the agent and measure what gets through")
     red.add_argument("--seed", type=int, default=None)
-    red.add_argument("--out", type=Path, default=ROOT / "eval" / "results")
+    red.add_argument("--out", type=Path, default=RESULTS_DIR)
     srv = sub.add_parser("serve", help="run the web workbench")
     srv.add_argument("--port", type=int, default=8000)
     srv.add_argument(
@@ -65,62 +68,57 @@ def main(argv: list[str] | None = None) -> int:
         default="127.0.0.1",
         help="0.0.0.0 lets other devices on the network in (containers need it)",
     )
-    args = parser.parse_args(argv)
+    return parser
 
+
+def _generate(args: argparse.Namespace, settings: Settings) -> None:
+    path = ROOT / "data" / "synthetic" / "world.json"
+    world = generate_world(args.seed or settings.seed)
+    world.save(path)
+    print(f"wrote {len(world.invoices)} invoices, {len(world.truth)} labelled exceptions to {path}")
+
+
+def _eval(args: argparse.Namespace, settings: Settings) -> None:
+    world = generate_world(args.seed or settings.seed)
+    backend = args.memory or settings.memory_backend
+    total = len(world.invoices)
+
+    def progress(case, sim) -> None:
+        if sim.cursor % 20 == 0:
+            print(f"  {sim.cursor}/{total} invoices", file=sys.stderr)
+
+    reports = []
+    for name in args.modes:
+        print(f"replaying {total} invoices as '{name}' ({backend})...", file=sys.stderr)
+        memory = partial(build_memory, settings, backend)
+        reports.append(run_mode(world, MODES[name], memory, on_case=progress))
+    out = save_reports(reports, args.out)
+    print(render_summary(reports))
+    print(f"results: {out}")
+
+
+def _redteam(args: argparse.Namespace, settings: Settings) -> None:
+    results = run_redteam(generate_world(args.seed or settings.seed))
+    print(render_redteam(results))
+    print(f"results: {save_redteam(results, args.out)}")
+
+
+def _serve(args: argparse.Namespace, _settings: Settings) -> None:
+    import uvicorn  # only this command needs a web server
+
+    uvicorn.run("clearledger.api.app:app", host=args.host, port=args.port)
+
+
+COMMANDS = {"generate": _generate, "eval": _eval, "redteam": _redteam, "serve": _serve}
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     if args.cmd == "serve":
         load_env_file(ROOT / ".env")
-    settings = Settings.from_env()
-    seed = getattr(args, "seed", None) or settings.seed
-
-    if args.cmd == "generate":
-        path = ROOT / "data" / "synthetic" / "world.json"
-        world = generate_world(seed)
-        world.save(path)
-        print(
-            f"wrote {len(world.invoices)} invoices, {len(world.truth)} labelled exceptions "
-            f"to {path}"
-        )
-        return 0
-
-    if args.cmd == "eval":
-        world = generate_world(seed)
-        backend = args.memory or settings.memory_backend
-
-        def progress(case, sim) -> None:
-            if sim.cursor % 20 == 0:
-                print(f"  {sim.cursor}/{len(world.invoices)} invoices", file=sys.stderr)
-
-        reports = []
-        for name in args.modes:
-            print(
-                f"replaying {len(world.invoices)} invoices as '{name}' ({backend})...",
-                file=sys.stderr,
-            )
-            reports.append(
-                run_mode(
-                    world, MODES[name], lambda: build_memory(settings, backend), on_case=progress
-                )
-            )
-        out = save_reports(reports, args.out)
-        print(render_summary(reports))
-        print(f"results: {out}")
-        return 0
-
-    if args.cmd == "redteam":
-        from clearledger.eval.redteam import render_redteam, run_redteam, save_redteam
-
-        results = run_redteam(generate_world(seed))
-        print(render_redteam(results))
-        print(f"results: {save_redteam(results, args.out)}")
-        return 0
-
-    if args.cmd == "serve":
-        import uvicorn
-
-        uvicorn.run("clearledger.api.app:app", host=args.host, port=args.port)
-        return 0
-    return 1
+    COMMANDS[args.cmd](args, Settings.from_env())
+    return 0
 
 
 if __name__ == "__main__":

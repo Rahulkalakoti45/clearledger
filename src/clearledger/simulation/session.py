@@ -10,20 +10,18 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
+from clearledger.agent.case import CaseFile
 from clearledger.agent.policy import Outcome, PolicyConfig
 from clearledger.agent.precedents import AnalysisConfig
-from clearledger.agent.service import ApAgent, CaseFile
-from clearledger.data.generator import World
+from clearledger.agent.service import ApAgent
+from clearledger.data.world import World
+from clearledger.domain.errors import ForbiddenDecision
 from clearledger.domain.models import ExceptionType, Invoice, Resolution
 from clearledger.memory.base import MemoryStore
 
 
 class IntakeError(ValueError):
     """An uploaded invoice cannot be matched to our books (unknown vendor or PO)."""
-
-
-class ForbiddenDecision(ValueError):
-    """A decision that no one may make, whoever asks."""
 
 
 @dataclass

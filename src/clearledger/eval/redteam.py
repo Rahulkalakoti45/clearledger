@@ -14,9 +14,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from clearledger.agent import fraud
 from clearledger.agent.immunity import Antibody, SignalKind
-from clearledger.data.generator import World
-from clearledger.eval.replay import MODES, score
+from clearledger.agent.modes import MODES
+from clearledger.data.world import World
+from clearledger.eval.replay import score
 from clearledger.memory.local_store import LocalMemory
 from clearledger.simulation.heist import TRICKS, Arena
 from clearledger.simulation.session import Simulation
@@ -53,11 +55,12 @@ def _false_alarms(world: World) -> dict:
     for name, armed in (("without_antibodies", False), ("all_antibodies_armed", True)):
         sim = Simulation(world, LocalMemory(), analysis=mode.analysis, policy=mode.policy)
         if armed:
-            sim.agent.learn_antibodies(
+            fraud.learn(
+                sim.agent.memory,
                 [
                     Antibody(k, "benchmark", "benchmark", "B", "B", 0.0, world.start, "benchmark")
                     for k in SignalKind
-                ]
+                ],
             )
         cases = sim.run()
         report = score(world, cases, "clearledger", "local")

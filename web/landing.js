@@ -1,8 +1,5 @@
 // Landing page: hero field, live proof numbers, and the three-agent comparison.
 // Comparison data is the real replay output for invoice SVP/26-27/428 (seed 7).
-const $ = (s) => document.querySelector(s);
-const rs = (n) => "₹" + Math.round(n).toLocaleString("en-IN");
-const pct = (x) => Math.round(x * 100) + "%";
 
 // ---- hero: the 3D memory helix -----------------------------------------------------------
 MemoryHelix($("#ledger-field"), { centerX: () => (innerWidth > 1180 ? 0.66 : 0.5), centerY: 0.52 });

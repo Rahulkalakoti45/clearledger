@@ -1,7 +1,4 @@
 // Rob the Agent. Every result comes from the real agent; this file only draws it.
-const $ = (s) => document.querySelector(s);
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const rs = (n) => "₹" + Number(n).toLocaleString("en-IN", { maximumFractionDigits: 0 });
 const SIGNAL = {
   ONE_PERSON_TRUST: ["Trust built by one person", "Approvals that all came from one login in a short time no longer count as proof."],
   AMOUNT_LEAP: ["Sudden jump in money", "Small approvals no longer justify an amount over five times larger."],
@@ -9,13 +6,6 @@ const SIGNAL = {
 };
 let S = null, trick = null, latest = null, busy = false, round = 0;
 const failed = new Set(), words = {};
-
-async function api(path, body) {
-  const res = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "That did not work. Try again.");
-  return data;
-}
 
 function drawTricks() {
   $("#tricks").innerHTML = S.tricks.map((t) => `<label class="trick"><input type="radio" name="trick" value="${t.id}"><b>${esc(t.title)}</b></label>`).join("");

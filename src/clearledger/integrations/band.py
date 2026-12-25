@@ -25,9 +25,9 @@ from dataclasses import dataclass, field
 
 import httpx
 
-from clearledger.agent.service import CaseFile, ExceptionCase
+from clearledger.agent.case import CaseFile, ExceptionCase
+from clearledger.domain.errors import ForbiddenDecision
 from clearledger.domain.models import Resolution
-from clearledger.simulation.session import ForbiddenDecision
 
 log = logging.getLogger(__name__)
 

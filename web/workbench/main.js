@@ -50,8 +50,20 @@ for (const b of document.querySelectorAll(".filters button")) {
   };
 }
 
+// The menu closes like any other: click elsewhere, press Escape, or choose something.
+const menu = $("#menu");
+document.addEventListener("click", (ev) => { if (!menu.contains(ev.target) || ev.target.closest("#menu button")) menu.open = false; });
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") menu.open = false; });
+
 refresh()
-  .then(() => { if (new URLSearchParams(location.search).has("story")) startStory(); })
+  .then(() => {
+    // "Memory is empty" is only true on day 1. After a reload, go back to work in progress.
+    const wantsStory = new URLSearchParams(location.search).has("story");
+    const open = state.cases.find((c) => c.status === "NEEDS_REVIEW") || state.cases[0];
+    if (open && !wantsStory) return openCase(open.invoice_id);
+    $("#case .empty").classList.remove("unknown");
+    if (wantsStory) startStory();
+  })
   .catch((err) => alert("Could not reach the API: " + err.message));
 if ($("#empty-helix")) MemoryHelix($("#empty-helix"), { centerX: 0.78, centerY: 0.5, scale: 1.05, particles: 1300, interactive: false });
 renderEval();

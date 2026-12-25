@@ -12,13 +12,13 @@ from clearledger.agent.case import CaseFile, ExceptionCase
 from clearledger.agent.immunity import (
     ANTIBODY_TAG,
     BURST_DAYS,
-    MIN_WEIGHT,
     Antibody,
     Signal,
     SignalKind,
     signal_tag,
 )
 from clearledger.agent.policy import Decision, Outcome
+from clearledger.agent.precedents import MIN_WEIGHT
 from clearledger.domain.models import Resolution
 from clearledger.memory.base import MemoryStore
 from clearledger.memory.records import ResolutionRecord, end_of_day

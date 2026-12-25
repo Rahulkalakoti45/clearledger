@@ -14,13 +14,12 @@ from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
 
-from clearledger.agent.precedents import Precedent
+from clearledger.agent.precedents import MIN_WEIGHT, Precedent
 from clearledger.domain.models import ApException, ExceptionType, Resolution
 
 ANTIBODY_TAG = "antibody"
 BURST_DAYS = 21  # trust built by one person faster than this is worth a second look
 LEAP_FACTOR = 5  # this many times more money than anything approved before
-MIN_WEIGHT = 0.05  # precedents lighter than this did not influence the decision
 
 
 class SignalKind(StrEnum):

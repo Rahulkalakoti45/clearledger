@@ -9,7 +9,7 @@ async function openUpload() {
     <li><a href="/api/samples/${encodeURIComponent(s.invoice_id)}.pdf" download>
       <svg viewBox="0 0 16 16" width="13" height="13"><path d="M8 2v8M4.5 6.5L8 10l3.5-3.5M2.5 13.5h11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
       <b>${esc(s.vendor)}</b></a><span class="muted">${esc(s.invoice_number)} · ${rs(s.total)}</span>
-      <span class="hint ${s.hint === "clean" ? "" : "has"}">${esc(s.hint.replaceAll("_", " ").toLowerCase())}</span>
+      <span class="hint ${s.hint === "clean" ? "" : "has"}">${esc(s.hint === "clean" ? "no problems" : s.hint.split(", ").map(plain).join(", "))}</span>
       <a class="tamper" href="/api/samples/${encodeURIComponent(s.invoice_id)}.pdf?overcharge=true" download title="Same invoice with every rate raised 3%, GST and totals recomputed">+3% copy</a></li>`).join("")
     || `<li class="muted">The mailroom is empty: every invoice has been processed.</li>`;
 }

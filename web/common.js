@@ -5,6 +5,16 @@ const rs = (n) => "₹" + Number(n).toLocaleString("en-IN", { maximumFractionDig
 const pct = (x) => Math.round(x * 100) + "%";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// The API's codes in words for someone who is not an accountant.
+const WORDS = {
+  PRICE_VARIANCE: "Price too high", QTY_MISMATCH: "More billed than received", FREIGHT_CHARGE: "Delivery charge",
+  TAX_RATE_MISMATCH: "Wrong GST", GSTIN_MISMATCH: "Different GSTIN", DUPLICATE: "Duplicate invoice",
+  NOVEL: "never seen before", LOW_EVIDENCE: "too few past cases", CONFLICTING_PRECEDENTS: "past decisions disagree",
+  STALE_PRECEDENTS: "contract has changed", OUTSIDE_LEARNED_RANGE: "more than ever approved", DRIFT: "price keeps rising",
+  ABOVE_LIMIT: "too much money at stake", MEMORY_DOWN: "memory unavailable", KNOWN_FRAUD: "known trick",
+};
+const plain = (code) => WORDS[code] || code.replaceAll("_", " ").toLowerCase();
+
 // GET without a body, POST with one. Throws an Error whose message can be shown.
 async function api(path, body) {
   const res = await fetch(path, body === undefined ? {} : {

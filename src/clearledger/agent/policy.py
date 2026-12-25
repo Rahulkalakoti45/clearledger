@@ -63,16 +63,14 @@ def decide(exception: ApException, analysis: PrecedentAnalysis, config: PolicyCo
         )
 
     if leading is None:
-        reasons.append("No valid precedent in memory for this vendor and exception type.")
+        reasons.append("No past decision covers this problem at this vendor.")
         return Decision(Outcome.ESCALATED, None, 0.0, reasons, flags + ["NOVEL"])
 
-    reasons.append(
-        f"{share:.0%} of weighted precedent ({evidence:.2f} evidence) supports {leading.value}."
-    )
+    reasons.append(_what_the_past_says(analysis, leading))
     escalate = False
 
     if evidence < config.min_evidence:
-        reasons.append(f"Not enough evidence yet (need {config.min_evidence:.1f}).")
+        reasons.append("That is too little recent experience to decide alone.")
         flags.append("LOW_EVIDENCE")
         escalate = True
     if share < config.min_agreement:
@@ -102,6 +100,16 @@ def decide(exception: ApException, analysis: PrecedentAnalysis, config: PolicyCo
 
     outcome = Outcome.ESCALATED if escalate else Outcome.AUTO_RESOLVED
     return Decision(outcome, leading, confidence, reasons, flags)
+
+
+def _what_the_past_says(analysis: PrecedentAnalysis, leading: Resolution) -> str:
+    counted = analysis.counted
+    agreeing = sum(p.record.resolution is leading for p in counted)
+    if not counted:
+        return "Past decisions are too old or too different to rely on."
+    if len(counted) == 1:
+        return f"One similar past decision says {leading.value.lower()}."
+    return f"{agreeing} of {len(counted)} similar past decisions say {leading.value.lower()}."
 
 
 def _is_drifting(analysis: PrecedentAnalysis, exception: ApException) -> bool:

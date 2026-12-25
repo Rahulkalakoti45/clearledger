@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from clearledger.agent.case import CaseFile
-from clearledger.agent.immunity import MIN_WEIGHT, Antibody
+from clearledger.agent.immunity import Antibody
+from clearledger.agent.precedents import MIN_WEIGHT
 from clearledger.domain.books import Books
 from clearledger.domain.models import Resolution
 from clearledger.simulation.heist import TRICKS, Arena, Attempt, Trick

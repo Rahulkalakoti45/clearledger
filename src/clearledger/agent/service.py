@@ -18,9 +18,10 @@ from datetime import date, datetime
 
 from clearledger.agent import fraud
 from clearledger.agent.case import AGENT_NAME, CaseFile, ExceptionCase
-from clearledger.agent.immunity import MIN_WEIGHT, Antibody, Signal, approval_signals
+from clearledger.agent.immunity import Antibody, Signal, approval_signals
 from clearledger.agent.policy import Decision, Outcome, PolicyConfig, decide
 from clearledger.agent.precedents import (
+    MIN_WEIGHT,
     AnalysisConfig,
     analyze,
     build_precedents,
@@ -206,4 +207,4 @@ def _auto_note(exc_case: ExceptionCase) -> str:
     used = [p for p in exc_case.precedents if not p.stale and p.weight > MIN_WEIGHT][:3]
     cites = ", ".join(f"{p.record.invoice_number} ({p.record.decided_on})" for p in used)
     reason = exc_case.decision.reasons[-1] if exc_case.decision.reasons else ""
-    return f"Auto-resolved from precedent: {cites}. {reason}".strip()
+    return f"Decided from past cases: {cites}. {reason}".strip()

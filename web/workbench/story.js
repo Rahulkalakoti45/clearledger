@@ -13,7 +13,7 @@ const CHAPTERS = [
     find: (c) => c.status === "RESOLVED" && c.exceptions.length && !c.exceptions.includes("DUPLICATE"),
     text: (c, d) => {
       const e = d.exception_cases[0];
-      return `First ${e.type.replaceAll("_", " ").toLowerCase()} from ${c.vendor}. The agent has never seen one, so it asks. ${e.resolved_by} decides and types why. That reason goes into memory.`;
+      return `First problem from ${c.vendor}: “${plain(e.type)}”. The agent has never seen one, so it asks. ${e.resolved_by} decides and types why. That reason goes into memory.`;
     },
     spot: ".resolved-note",
   },

@@ -12,7 +12,7 @@ async function openDossier(vendorId) {
   const types = d.types.map((ty) => `
     <div class="dtype">
       <div class="dtype-head">
-        <div><b>${esc(ty.exception_type.replaceAll("_", " ").toLowerCase())}</b>
+        <div><b>${esc(plain(ty.exception_type))}</b>
           <span class="muted">${ty.count} decisions</span></div>
         <span class="status ${ty.status}">${ty.status === "autonomous" ? "✦ agent handles this" : "still learning"}</span>
       </div>

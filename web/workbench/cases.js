@@ -105,7 +105,7 @@ function caseHtml(c) {
       <tbody>${lines}</tbody></table>
     <pre class="doc">${esc(c.document_text)}</pre></details>
     ${exc}
-    ${c.fraud_reported_by ? `<p class="stale-note">Reported as fraud by ${esc(c.fraud_reported_by)}. Its approval no longer counts as a precedent.</p>`
+    ${c.fraud_reported_by ? `<p class="stale-note">Reported as fraud by ${esc(c.fraud_reported_by)}. Its approval no longer counts as a past decision.</p>`
       : c.cleared ? `<details class="report"><summary class="muted">This turned out to be fraud?</summary><p class="muted small">Its approval is removed from memory. If it carries a known kind of warning sign, the agent will stop that trick at every vendor.</p><button id="btn-fraud">Report as fraud</button></details>` : ""}`;
 }
 
@@ -120,7 +120,7 @@ function exceptionHtml(c, e) {
     : done ? `Resolved by ${esc(e.resolved_by)}: ${e.final}`
     : e.known_fraud ? "Stopped · this trick has been used before"
     : d.recommended ? `Needs you · agent suggests ${d.recommended}`
-    : d.flags.includes("STALE_PRECEDENTS") ? "Needs you · the old precedents no longer apply"
+    : d.flags.includes("STALE_PRECEDENTS") ? "Needs you · the old approvals no longer apply"
     : d.flags.includes("MEMORY_DOWN") ? "Needs you · memory is unavailable"
     : "Needs you · nothing like this in memory yet";
   const live = e.precedents.filter((p) => !p.stale);
@@ -131,7 +131,7 @@ function exceptionHtml(c, e) {
         <td class="num">${p.variance_pct.toFixed(2)}%</td>
         <td class="why">${p.stale ? "old contract" : `<span class="wbar" style="width:${Math.max(4, p.weight * 70)}px"></span> ${p.weight.toFixed(2)}`}</td>
       </tr>`;
-  const table = (rows) => `<table class="prec"><thead><tr><th>Date</th><th>Decided by</th><th>Outcome</th><th class="num">Variance</th><th>Weight</th></tr></thead><tbody>${rows.map(row).join("")}</tbody></table>`;
+  const table = (rows) => `<table class="prec"><thead><tr><th>Date</th><th>Decided by</th><th>Outcome</th><th class="num">Difference</th><th>How much it counts</th></tr></thead><tbody>${rows.map(row).join("")}</tbody></table>`;
   const rest = [...live.slice(3), ...stale];
   const prec = !e.precedents.length
     ? `<p class="muted small">No past decisions for this vendor and situation yet.</p>`
@@ -142,19 +142,19 @@ function exceptionHtml(c, e) {
   const suggestion = d.recommended || "DISPUTE";
   const form = `
     <div class="decide" data-type="${e.type}">
-      <textarea rows="2" placeholder="Why? The reason is stored and becomes the next precedent.">${esc(done ? e.note : "")}</textarea>
+      <textarea rows="2" placeholder="Why? The reason is stored and guides the agent next time.">${esc(done ? e.note : "")}</textarea>
       <div class="btns">${["APPROVE", "HOLD", "DISPUTE", "BLOCK"].map((r) =>
         `<button data-res="${r}" class="${r === suggestion && !done ? "sugg" : ""}">${r[0] + r.slice(1).toLowerCase()}</button>`).join("")}</div>
     </div>`;
   return `
     <div class="exc">
-      <div class="exc-top"><span class="exc-type">${e.type.replaceAll("_", " ").toLowerCase()}</span><span>${esc(e.summary)}</span>
+      <div class="exc-top"><span class="exc-type">${plain(e.type)}</span><span>${esc(e.summary)}</span>
         <span class="muted" style="margin-left:auto">${rs(e.amount_at_risk)} at risk</span></div>
       <div class="verdict ${verdictClass}"><b>${verdictText}</b>
         ${done && !byAgent ? "" : `<span class="conf-wrap" title="confidence">${pct(d.confidence)} <div class="conf"><div style="width:${pct(d.confidence)}"></div></div></span>`}</div>
       <div class="exc-body">
         <p class="lead-reason">${esc(d.reasons[d.reasons.length - 1] || "")}</p>
-        <div class="flags">${d.flags.map((f) => `<span class="flag ${f}">${f.replaceAll("_", " ").toLowerCase()}</span>`).join("")}
+        <div class="flags">${d.flags.map((f) => `<span class="flag ${f}">${plain(f)}</span>`).join("")}
           ${d.reasons.length > 1 ? `<details class="all-reasons"><summary class="muted">all reasons</summary><ul class="reasons">${d.reasons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul></details>` : ""}</div>
         ${e.memory_error ? `<p class="flag">${esc(e.memory_error)}</p>` : ""}
         ${done ? `<p class="resolved-note">“${esc(e.note)}”<span>stored in memory</span></p>` : ""}

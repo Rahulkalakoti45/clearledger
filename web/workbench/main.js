@@ -66,7 +66,6 @@ ensureSignedIn()
     if (wantsStory) startStory();
   })
   .catch((err) => alert("Could not reach the API: " + err.message));
-if ($("#empty-helix")) MemoryHelix($("#empty-helix"), { centerX: 0.78, centerY: 0.5, scale: 1.05, particles: 1300, interactive: false });
 renderEval();
 
 // With Band on, a clerk can decide a case from the Band room: pick that up here.

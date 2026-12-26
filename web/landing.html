@@ -1,127 +1,89 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>ClearLedger · Every invoice exception, learned once</title>
+  <meta name="description" content="An accounts-payable agent that remembers what your team decided. Cheat it once and report it, and the same trick stops working at every vendor." />
   <link rel="icon" href="/favicon.ico" sizes="any" />
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
   <link rel="icon" href="/static/favicon-32.png" type="image/png" sizes="32x32" />
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png" />
   <link rel="manifest" href="/static/site.webmanifest" />
-  <meta name="theme-color" content="#0d9488" />
+  <meta name="theme-color" content="#0f3d33" />
+  <link rel="stylesheet" href="/static/tokens.css" />
+  <link rel="stylesheet" href="/static/paper.css" />
   <link rel="stylesheet" href="/static/landing.css" />
 </head>
 <body>
-  <nav class="nav">
-    <a class="brand" href="/"><span class="mark">CL</span>ClearLedger</a>
-    <div class="links">
-      <a href="#compare">The difference</a><a href="#how">How it works</a><a href="#proof">Proof</a>
-    </div>
-    <a class="btn small" href="/app">Open workbench →</a>
-  </nav>
-
   <header class="hero">
-    <canvas id="ledger-field" aria-hidden="true"></canvas>
-    <div class="hero-copy">
-      <p class="eyebrow in">Built on Hindsight memory</p>
-      <h1><span class="line">Every invoice</span><span class="line">exception,</span><span class="line grad">learned once.</span></h1>
-      <p class="lede in">An accounts-payable agent that learns from every decision your team makes, and knows when the past no longer applies.</p>
-      <div class="cta in">
-        <a class="btn" href="/app?story=1"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M5 3l7 5-7 5z" fill="currentColor"/></svg>Watch the 60-second story</a>
-        <a class="btn ghost" href="/heist">Try to rob it</a>
-        <a class="btn ghost" href="/app">Try it yourself</a>
+    <nav class="nav">
+      <a class="brand" href="/"><span class="mark">CL</span>ClearLedger</a>
+      <a href="#compare">The difference</a><a href="#how">How it works</a><a href="#proof">Proof</a>
+      <a class="btn quiet" href="/app"><span class="wide">Open the&nbsp;</span>workbench</a>
+    </nav>
+    <div class="hero-grid">
+      <div class="hero-copy">
+        <h1>Fool it once.</h1>
+        <p class="lede">ClearLedger approves supplier bills by remembering what your team decided before. Cheat it and it may pay. Report it, and that trick stops working at every vendor.</p>
+        <div class="cta">
+          <a class="btn main" href="/heist">Try to rob it</a>
+          <a class="btn quiet" href="/app?story=1">Watch the 60-second story</a>
+        </div>
+      </div>
+      <div class="scene" id="scene" role="img" aria-label="A fake delivery charge is paid at one vendor, reported, and refused at the next.">
+        <div class="bill first"><header><b>Hyderabad Label Printers</b><span>Monday</span></header>
+          <dl><dt>Goods and GST</dt><dd>₹41,064</dd><dt class="crooked"><mark>Delivery charge</mark></dt><dd class="crooked"><mark>₹18,000</mark></dd><dt class="sum">Total</dt><dd class="sum">₹59,064</dd></dl>
+          <span class="stamp bad">Paid</span></div>
+        <p class="note">Reported as theft. All three approvals behind it came from one login.</p>
+        <div class="bill second"><header><b>Godavari Agro Oils</b><span>Thursday</span></header>
+          <dl><dt>Goods and GST</dt><dd>₹1,10,982</dd><dt class="crooked"><mark>Delivery charge</mark></dt><dd class="crooked"><mark>₹18,000</mark></dd><dt class="sum">Total</dt><dd class="sum">₹1,28,982</dd></dl>
+          <span class="stamp good">Refused</span></div>
       </div>
     </div>
-    <div class="hero-cards" aria-hidden="true">
-      <div class="glass g1">
-        <div class="g-head"><span class="mono">Price too high · 0.52%</span><span class="ok">✦ resolved from memory</span></div>
-        <b>Godavari Agro Oils · GAO-2627-124</b>
-        <p>Approved: rounds up to the rupee, as always.</p>
-        <div class="bar"><i style="width:100%"></i></div><small>6 past decisions agree</small>
-      </div>
-      <div class="glass g2">
-        <div class="g-head"><span class="mono">Delivery charge · 1.83%</span><span class="warn">needs you</span></div>
-        <b>Sri Venkateswara · SVP/26-27/428</b>
-        <p>14 old approvals ignored: the contract changed.</p>
-      </div>
-      <div class="glass g3">
-        <span class="mono">KAVERI STEEL</span><b>Price creep detected</b>
-        <p>0.5% → 0.9% → 1.3% → 1.6%</p>
-      </div>
-    </div>
-    <a class="scroll-cue" href="#stats" aria-label="Scroll"><span></span></a>
   </header>
 
-  <section class="stats" id="stats">
-    <div><b data-stat="automation">65%</b><span>resolved without a human</span></div>
-    <div><b data-stat="wrong">₹0</b><span>wrongly approved</span></div>
-    <div><b data-stat="naive">₹27,849</b><span>naive memory would have paid</span></div>
-  </section>
-
-  <section class="compare" id="compare">
-    <div class="reveal section-head">
-      <p class="eyebrow">Same invoice, three agents</p>
-      <h2>Remembering isn't enough.<br />It has to know what changed.</h2>
-      <p class="muted">₹4,085 of freight, approved 14 times. Then the contract changed.</p>
-    </div>
-    <div class="reveal toggle" role="tablist">
-      <button data-mode="none" role="tab">No memory</button>
-      <button data-mode="naive" role="tab">Naive memory</button>
-      <button data-mode="clear" role="tab" class="on">ClearLedger</button>
-    </div>
-    <div class="reveal case-card">
-      <div class="case-top">
-        <div><span class="mono">Delivery charge</span><h3>SVP/26-27/428 · Sri Venkateswara Packaging</h3>
-          <p class="muted">Freight of ₹4,085 (1.83%) billed although the contract includes freight</p></div>
-        <div class="amt">₹2,66,861</div>
+  <main>
+    <section class="compare" id="compare">
+      <h2>Remembering isn't enough. It has to know what changed.</h2>
+      <p class="intro">This vendor's delivery charge was approved 14 times. Then a new contract made delivery free. Here is the next bill, seen by three kinds of AI.</p>
+      <div class="toggle" role="group" aria-label="Which AI">
+        <button data-mode="none">No memory</button><button data-mode="naive">Copies the past</button><button data-mode="clear">ClearLedger</button>
       </div>
-      <div class="verdict" id="verdict"></div>
-      <div class="case-cols">
-        <div>
-          <h4>Recalled from memory</h4>
-          <ul class="mem" id="memlist"></ul>
-        </div>
-        <div>
-          <h4>Why</h4>
-          <ul class="why" id="whylist"></ul>
-        </div>
+      <div class="compare-grid">
+        <div class="bill big"><header><b>Sri Venkateswara Packaging</b><span>SVP/428<br />8 Nov</span></header>
+          <dl><dt>Cartons, pouches and GST</dt><dd>₹2,62,776</dd><dt class="crooked"><mark>Delivery charge</mark></dt><dd class="crooked"><mark>₹4,085</mark></dd><dt class="sum">Total</dt><dd class="sum">₹2,66,861</dd></dl>
+          <span class="stamp" id="verdict"></span></div>
+        <div aria-live="polite"><h3 id="why-title"></h3><p id="why"></p><ul id="memlist" class="recalled"></ul></div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <section class="how" id="how">
-    <div class="reveal section-head">
-      <p class="eyebrow">How it works</p>
-      <h2>Four steps. Memory in the middle.</h2>
-    </div>
-    <ol class="reveal steps">
-      <li><span>01</span><h3>Read</h3><p>Groq LLM reads the invoice. Totals must add up.</p></li>
-      <li><span>02</span><h3>Match</h3><p>Exact checks: PO, receipt, GST, duplicates.</p></li>
-      <li><span>03</span><h3>Recall</h3><p>Hindsight: how did we decide this before?</p></li>
-      <li><span>04</span><h3>Decide &amp; learn</h3><p>Act on strong evidence, else ask. Your answer is remembered.</p></li>
-    </ol>
-  </section>
+    <section class="how" id="how">
+      <h2>What happens to every bill</h2>
+      <ol>
+        <li><h3>Read</h3><p>A PDF, a scan or a phone photo. A person checks anything read from a picture.</p></li>
+        <li><h3>Match</h3><p>Exact rules compare it with the order, the goods received, the contract and GST.</p></li>
+        <li><h3>Remember</h3><p>If something is off, Hindsight finds how your team decided it before, and why.</p></li>
+        <li><h3>Decide or ask</h3><p>With enough past decisions that still apply, it acts and shows them. Otherwise it asks you, and learns.</p></li>
+      </ol>
+    </section>
 
-  <section class="proof" id="proof">
-    <div class="reveal section-head">
-      <h2>90 days. 182 invoices. 114 exceptions.</h2>
-      <p class="muted">Three agents, same invoices, scored against a senior clerk. <code>clearledger eval</code></p>
-    </div>
-    <div class="reveal proof-grid">
-      <div class="chart" id="chart"></div>
-      <table id="proof-table"></table>
-    </div>
-  </section>
+    <section class="proof" id="proof">
+      <h2>90 days of bills, three AIs, one answer sheet</h2>
+      <p class="intro">182 invoices with 114 problems, compared with what an experienced clerk decided. The invoices are made up; the results are measured.</p>
+      <div class="proof-grid">
+        <figure><div id="chart"></div><figcaption>Share of each week's problems solved without a person</figcaption></figure>
+        <table id="proof-table"></table>
+      </div>
+    </section>
 
-  <section class="reveal final">
-    <h2>Teach it once.<br /><span class="grad">It remembers why.</span></h2>
-    <a class="btn" href="/app?story=1">Watch the 60-second story</a>
-    <p class="tiny">Hindsight · Groq · FastAPI · MIT</p>
-  </section>
-
+    <section class="final">
+      <h2>You've seen how it's caught. Now find a way past it.</h2>
+      <a class="btn main" href="/heist">Try to rob it</a>
+    </section>
+  </main>
+  <footer>ClearLedger. Built on Hindsight memory. <a href="https://github.com/Rahulkalakoti45/clearledger">Source code</a>, MIT licence.</footer>
   <script src="/static/common.js"></script>
-  <script src="/static/helix.js"></script>
   <script src="/static/landing.js"></script>
 </body>
 </html>

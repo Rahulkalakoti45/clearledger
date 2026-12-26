@@ -1,0 +1,36 @@
+/* The three things on the desk: a bill, the stamp on it, and a note of what was learned. */
+.bill { position: relative; background: #fff; color: var(--ink); padding: 18px 20px 80px; border-radius: 2px 2px 0 0;
+  font: 13px/1.6 var(--typed); font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, .12), 0 12px 28px rgba(0, 0, 0, .22); }
+/* A torn lower edge */
+.bill::after { content: ""; position: absolute; inset: auto 0 -6px; height: 6px;
+  background: conic-gradient(from -45deg at 50% 100%, #fff 90deg, transparent 0) 0 0 / 12px 6px repeat-x; }
+.bill header { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px dashed #b9c4be; }
+.bill header b { font: 700 15px/1.3 var(--sans); }
+.bill header span { color: var(--muted); font-size: 12px; text-align: right; }
+.bill dl { margin: 10px 0 0; display: grid; grid-template-columns: 1fr auto; row-gap: 3px; }
+.bill dt, .bill dd { margin: 0; }
+.bill dd { text-align: right; padding-left: 14px; }
+.bill .crooked { font-weight: 700; }
+.bill .crooked mark { background: none; color: inherit; box-shadow: inset 0 -2px 0 var(--red); }
+.bill .sum { border-top: 1px solid var(--ink); margin-top: 7px; padding-top: 7px; font-weight: 700; }
+
+.stamp { position: absolute; right: 18px; bottom: 12px; padding: 6px 15px 4px; border: 5px double currentColor; border-radius: 6px;
+  font: 800 40px/1 "Arial Narrow", "Helvetica Neue", var(--sans); font-stretch: condensed; letter-spacing: .05em; text-transform: uppercase;
+  transform: rotate(-9deg); mix-blend-mode: multiply; opacity: .9; pointer-events: none;
+  /* Uneven ink */
+  -webkit-mask-image: radial-gradient(circle at 22% 30%, rgba(0,0,0,.55) 0 3%, #000 9%), radial-gradient(circle at 78% 72%, rgba(0,0,0,.6) 0 4%, #000 11%);
+  mask-image: radial-gradient(circle at 22% 30%, rgba(0,0,0,.55) 0 3%, #000 9%), radial-gradient(circle at 78% 72%, rgba(0,0,0,.6) 0 4%, #000 11%);
+  -webkit-mask-composite: source-in; mask-composite: intersect; }
+.stamp.bad { color: #c22a22; } .stamp.good { color: #0c7a50; } .stamp.wait { color: #96600a; }
+.stamp.lands { animation: stamp .38s cubic-bezier(.2, 1.5, .4, 1) both; animation-delay: var(--at, 0s); }
+@keyframes stamp { from { opacity: 0; transform: rotate(-16deg) scale(2.3); } 55% { opacity: 1; } }
+
+.note { background: var(--marker); color: #2b2503; padding: 16px 18px; border-radius: 2px; font-size: 15px; line-height: 1.55;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, .1), 0 8px 18px rgba(0, 0, 0, .16); }
+.note h3, .note b:first-child { display: block; font: 700 14px/1.4 var(--sans); margin-bottom: 4px; }
+.note p { margin: 0; overflow-wrap: anywhere; }
+
+@media (max-width: 600px) {
+  .stamp { font-size: 34px; right: 14px; bottom: 16px; }
+}

@@ -87,6 +87,15 @@ async function openCase(id) {
   wireCase(c);
 }
 
+// The outcome of the whole invoice: its most serious decision. Nothing until all are made.
+function stampOf(c) {
+  const finals = c.exception_cases.map((e) => e.final);
+  if (finals.includes(null)) return "";
+  const [word, look] = finals.includes("BLOCK") ? ["Blocked", "bad"] : finals.includes("DISPUTE") ? ["Disputed", "bad"]
+    : finals.includes("HOLD") ? ["On hold", "wait"] : ["Approved", "good"];
+  return `<span class="stamp ${look} lands">${word}</span>`;
+}
+
 function caseHtml(c) {
   const lines = c.lines.map((l) => `
     <tr><td>${esc(l.description)}<div class="muted">${esc(l.sku)} · HSN ${esc(l.hsn)}</div></td>
@@ -101,7 +110,7 @@ function caseHtml(c) {
     <div class="case-head">
       <div><h2><a href="#" class="to-dossier" data-vendor="${esc(c.vendor_id)}" title="Open vendor dossier">${esc(c.vendor)}</a></h2>
         <div class="meta">${esc(c.invoice_number)} · ${c.date} · ${esc(c.po_number)}</div></div>
-      <div class="total">${rs(c.total)}</div>
+      <div class="stamped"><div class="total">${rs(c.total)}</div>${stampOf(c)}</div>
     </div>
     <details class="lines"><summary class="muted">${c.lines.length} line item${c.lines.length > 1 ? "s" : ""} · freight ${rs(c.freight)} · GST ${rs(c.tax)} · contract v${c.contract_version} · GSTIN ${esc(c.gstin)}</summary>
     <table><thead><tr><th>Item</th><th class="num">Billed qty</th><th class="num">Received</th><th class="num">Rate</th><th class="num">PO rate</th><th class="num">GST</th><th class="num">Amount</th></tr></thead>
@@ -142,12 +151,11 @@ function exceptionHtml(c, e) {
        ${live.length ? `<h3>Relied on ${live.length > 3 ? `the top 3 of ${live.length}` : live.length} past decision${live.length > 1 ? "s" : ""}</h3>${table(live.slice(0, 3))}` : ""}
        ${rest.length ? `<details><summary class="muted">Show all ${e.precedents.length}</summary>${table(rest)}</details>` : ""}`;
   const beliefs = e.beliefs.length ? `<details><summary class="muted">What Hindsight has consolidated about this vendor</summary>${e.beliefs.map((b) => `<div class="belief">${esc(b)}</div>`).join("")}</details>` : "";
-  const suggestion = d.recommended || "DISPUTE";
   const form = `
     <div class="decide" data-type="${e.type}">
       <textarea rows="2" placeholder="Why? The reason is stored and guides the agent next time.">${esc(done ? e.note : "")}</textarea>
       <div class="btns">${["APPROVE", "HOLD", "DISPUTE", "BLOCK"].map((r) =>
-        `<button data-res="${r}" class="${r === suggestion && !done ? "sugg" : ""}">${r[0] + r.slice(1).toLowerCase()}</button>`).join("")}</div>
+        `<button data-res="${r}" class="${r === d.recommended && !done ? "sugg" : ""}">${r[0] + r.slice(1).toLowerCase()}</button>`).join("")}</div>
     </div>`;
   return `
     <div class="exc">
@@ -160,7 +168,7 @@ function exceptionHtml(c, e) {
         <div class="flags">${d.flags.map((f) => `<span class="flag ${f}">${plain(f)}</span>`).join("")}
           ${d.reasons.length > 1 ? `<details class="all-reasons"><summary class="muted">all reasons</summary><ul class="reasons">${d.reasons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul></details>` : ""}</div>
         ${e.memory_error ? `<p class="flag">${esc(e.memory_error)}</p>` : ""}
-        ${done ? `<p class="resolved-note">“${esc(e.note)}”<span>stored in memory</span></p>` : ""}
+        ${done && !byAgent ? `<p class="resolved-note">“${esc(e.note)}”<span>stored in memory</span></p>` : ""}
         ${prec}${beliefs}
         ${e.history.length > 1 ? `<details><summary class="muted">Decided ${e.history.length} times</summary><ul class="history">${e.history.map((h) =>
           `<li><b>${h.resolution[0] + h.resolution.slice(1).toLowerCase()}</b> by ${esc(h.by)}, ${new Date(h.at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}<br /><span class="muted">${esc(h.note)}</span></li>`).join("")}</ul></details>` : ""}

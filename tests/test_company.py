@@ -274,7 +274,16 @@ def test_a_bill_in_another_layout_becomes_a_form_with_what_is_certain(loaded):
     assert fields["invoice_date"] == "2026-12-05" and "invoice_date" in answer["doubts"]
     [line] = fields["lines"]
     assert line["description"] == "Carton box"
-    assert line["qty"] == line["unit_price"] == line["gst_rate"] == ""  # never filled in for you
+    assert (line["qty"], line["unit_price"], line["gst_rate"]) == (10, 40, "")  # not on the page
+    assert "lines" in answer["doubts"] and "amounts" in answer["doubts"]
+
+
+def test_items_that_cannot_be_read_are_never_filled_in_for_you(loaded):
+    text = TALLY.replace("400.00", "4O0.0O")
+    answer = loaded.post("/api/invoices/upload", content=text.encode()).json()["reading"]
+    [line] = answer["fields"]["lines"]
+    assert line["description"] == "Carton box"
+    assert line["qty"] == line["unit_price"] == line["gst_rate"] == ""
 
 
 def test_a_bill_without_an_order_number_can_be_typed_in(loaded):

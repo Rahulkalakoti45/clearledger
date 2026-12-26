@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import io
+import time
 
 import pytest
-from PIL import Image
+from conftest import make_books
+from PIL import Image, ImageDraw, ImageFont
 
 from clearledger.data import ocr, reader
 from clearledger.data.documents import render_invoice_text
 from clearledger.data.ocr import Scan, ScanError, parse_tsv
 from clearledger.data.photo import photo_of
+from clearledger.llm.other_layouts import item_rows
 from clearledger.llm.scan import fix_gstin, read_form
 
 needs_tesseract = pytest.mark.skipif(not ocr.available(), reason="tesseract is not installed")
@@ -153,3 +156,111 @@ def test_photo_and_scanned_pdf_are_read_through_the_api(client):
         fields = client.post("/api/invoices/upload", content=body).json()["reading"]["fields"]
         assert fields["invoice_number"] == sample["invoice_number"]
         assert fields["grand_total"] == sample["total"]
+
+
+# ---- bills in other layouts ------------------------------------------------------------------
+# As Tesseract reads two common layouts, dirt included. Names and numbers are invented.
+TALLY = """Tax Invoice e-Invoice
+Ack Date: 21-Dec-26 Baie See e:
+Test Traders, Hyderabad Invoice No. Dated
+HSR Layout | TT/456/26 20-Dec-26 7
+GSTIN/UIN: 36AAXYT1234A1Z5 _ _
+Consignee (Ship to) 7
+Kiran Enterprises Buyer's Order No. Dated
+GSTIN/UIN : 29AAFFC8126N1ZZ Dispatch Doc No. Delivery Note Date
+1. Box** 4819 7 No 500.00 No 3,500.00
+CGST 315.00
+SGST 315.00
+Total 7 No & 4,130.00
+"""
+COLUMNS = """PAN : 26CORPP3939N1 TAX INVOICE ORIGINAL FOR RECIPIENT
+Customer Detail Invoice No. GST-3425-26 Invoice Date 23-Dec-2026
+Mis Shiv Engineering Challan No 33 Challan Date 23-Dec-2026
+GSTIN 32AABBA7890B1ZB Transport ID 24ABSFS0321B2ZL
+1 |Box 48191010 1 NOS 2,535.00 2,535.00 18.00 456.30 2,991.30
+2 |Tape 3919 2 NOS 100.00 200.00 9.00 18.00 9.00 18.00 236.00
+Add : IGST 492.30
+Total Amount After Tax 3,227.00
+"""
+
+
+def test_a_tally_bill_is_read_and_what_is_uncertain_is_marked():
+    form = read_form(scan_of(TALLY), make_books())
+    fields = form["fields"]
+    assert fields["vendor_name"] == "Test Traders"
+    assert fields["vendor_gstin"] == "36AAXYT1234A1Z5"  # not the buyer's
+    assert (fields["invoice_number"], fields["invoice_date"]) == ("TT/456/26", "2026-12-20")
+    assert fields["lines"] == [
+        {"description": "Box", "hsn": "4819", "qty": 7, "unit_price": 500, "gst_rate": 18}
+    ]
+    assert fields["grand_total"] == 4130
+    assert fields["po_number"] == "PO-1"  # the vendor's only order: a suggestion
+    assert {"po_number", "lines", "invoice_date"} <= set(form["doubts"])
+
+
+def test_gst_in_columns_is_taken_only_when_its_tax_is_printed():
+    form = read_form(scan_of(COLUMNS), make_books())
+    fields = form["fields"]
+    assert (fields["invoice_number"], fields["invoice_date"]) == ("GST-3425-26", "2026-12-23")
+    assert [li["gst_rate"] for li in fields["lines"]] == [18, 18]
+    assert (fields["igst"], fields["grand_total"]) == (492.3, 3227)
+    assert fields["vendor_gstin"] == ""  # only the buyer's is on this page
+    assert fields["vendor_name"] == "" and "vendor_gstin" in form["doubts"]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "1. Box 4819 7 No 500.00 No 3,600.00",  # does not multiply
+        "Plot 1005 2 3 6",  # an address may fit by chance: it is still only a suggestion
+        "4819 3,500.00 9% 315.00 9% 315.00 630.00",  # the tax table, no name
+        "1 " * 5000,
+    ],
+)
+def test_other_rows_never_pass_without_a_doubt(line):
+    assert "lines" in read_form(scan_of(line), make_books())["doubts"]
+    if "Plot" not in line:
+        assert item_rows(line) == []
+
+
+@needs_tesseract
+def test_a_photo_of_a_table_is_read_in_spite_of_its_lines():
+    page = Image.new("L", (1100, 420), 255)
+    draw = ImageDraw.Draw(page)
+    font = ImageFont.load_default(24)
+    for x in (40, 90, 480, 600, 720, 860, 1060):
+        draw.line([(x, 60), (x, 380)], fill=0, width=2)
+    for y in (60, 120, 380):
+        draw.line([(40, y), (1060, y)], fill=0, width=2)
+    cells = ["1", "Carton box", "4819", "7 No", "500.00", "3,500.00"]
+    for x, cell in zip((52, 96, 490, 612, 740, 900), cells, strict=True):
+        draw.text((x, 150), cell, fill=0, font=font)
+    out = io.BytesIO()
+    page.save(out, "PNG")
+    [row] = item_rows(ocr.read_image(out.getvalue()).text)
+    assert (row["description"], row["qty"], row["unit_price"]) == ("Carton box", 7, 500)
+
+
+def test_the_price_before_tax_never_passes_for_the_total():
+    text = TALLY.replace("CGST 315.00", "").replace("SGST 315.00", "")
+    form = read_form(scan_of(text), make_books())
+    assert form["fields"]["grand_total"] == 0 and "amounts" in form["doubts"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Invoice No Dated\n" + "1" * 60_000,
+        "Invoice No Dated\n" + "1 " * 30_000,
+        "1. Box 4819 " + "7 " * 30_000,
+        "4819 " * 12_000,
+        "CGST " + "9 " * 30_000,
+        "GSTIN " * 10_000,
+        "\n".join(["Box 4819 7 500 3,500"] * 2_500),
+    ],
+    ids=["digits", "words", "numbers", "codes", "tax", "labels", "rows"],
+)
+def test_hostile_text_is_read_quickly(text):
+    began = time.monotonic()
+    read_form(scan_of(text), make_books())
+    assert time.monotonic() - began < 3

@@ -199,6 +199,7 @@ Details: [docs/architecture.md](docs/architecture.md) · How Hindsight is used:
 | Uploaded invoice for an unknown PO or vendor | Rejected to manual entry with the reason; nothing is guessed |
 | Photo or scanned PDF | Read on the server, then a person confirms the form before the agent decides |
 | PDF in a layout we have not seen, about one of our orders | Opens the same form to complete |
+| Bill in another common layout, such as Tally's | Items, GST and total are taken only where the arithmetic works out, and marked to check |
 | Photo that is hard to read | Doubtful fields are highlighted; amounts must add up |
 | Same document uploaded twice | Second copy `BLOCK`ed as a duplicate; nobody can approve it |
 | Goods on an order billed again under a new number | Escalate: already billed |
@@ -248,7 +249,7 @@ data model is ready for them); the demo workbench is single-tenant.
 
 ```bash
 pip install -e ".[dev]"
-make test                      # 259 tests, offline (7 need Tesseract)
+make test                      # 275 tests, offline (8 need Tesseract)
 make eval                      # 90-day replay with the offline memory double
 ```
 

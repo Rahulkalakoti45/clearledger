@@ -108,6 +108,12 @@ td.bad { color: var(--red); font-weight: 650; }
 .flag { font-size: 13px; font-weight: 600; padding: 3px 9px; border-radius: 5px; background: var(--red-soft); color: var(--red); }
 .flag.STALE_PRECEDENTS, .flag.LOW_EVIDENCE { background: var(--amber-soft); color: var(--amber); }
 .stale-note { margin: 14px 0 0; padding: 11px 14px; border-radius: 8px; background: var(--amber-soft); color: var(--amber); font-size: 15px; line-height: 1.45; }
+.compare { display: grid; grid-template-columns: max-content 1fr; margin: 18px 0 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-size: 15px; line-height: 1.45; }
+.compare dt, .compare dd { margin: 0; padding: 9px 14px; }
+.compare dt { font-weight: 600; color: var(--muted); }
+.compare dt:nth-of-type(n + 2), .compare dd:nth-of-type(n + 2) { border-top: 1px solid var(--line); }
+.compare .on { background: var(--marker); color: #2b2503; }
+.compare .bad { background: var(--red-soft); color: var(--red); }
 .resolved-note { margin: 16px 0 0; padding: 14px 16px; background: var(--marker); color: #2b2503; font-size: 16px; line-height: 1.5; }
 .resolved-note span { display: block; font-size: 13px; opacity: .75; margin-top: 3px; }
 .uploaded-banner { margin: 0 0 18px; font-size: 14px; color: var(--blue); background: var(--blue-soft); border-radius: 8px; padding: 9px 13px; }

@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 from clearledger.agent.case import CaseFile, ExceptionCase
+from clearledger.agent.compare import copying_the_past, without_memory
+from clearledger.agent.policy import Decision
 from clearledger.data.documents import render_invoice_text
 from clearledger.domain.books import Books
+from clearledger.domain.models import ExceptionType
 
 
 def case_summary(case: CaseFile) -> dict:
@@ -22,7 +25,24 @@ def case_summary(case: CaseFile) -> dict:
     }
 
 
-def exception_view(exc_case: ExceptionCase) -> dict:
+def compare_view(case: CaseFile, exc_case: ExceptionCase) -> dict | None:
+    """What two other AIs would have done. None when memory played no part in the decision."""
+    by_rule = exc_case.exception.type is ExceptionType.DUPLICATE
+    if by_rule or "MEMORY_DOWN" in exc_case.decision.flags:
+        return None
+
+    def brief(decision: Decision) -> dict:
+        recommended = decision.recommended.value if decision.recommended else None
+        return {"outcome": decision.outcome.value, "recommended": recommended}
+
+    today, version = case.invoice.invoice_date, case.contract_version
+    return {
+        "off": brief(without_memory(exc_case, today, version)),
+        "copy": brief(copying_the_past(exc_case, today, version)),
+    }
+
+
+def exception_view(case: CaseFile, exc_case: ExceptionCase) -> dict:
     exc, decision = exc_case.exception, exc_case.decision
     return {
         "type": exc.type.value,
@@ -62,6 +82,7 @@ def exception_view(exc_case: ExceptionCase) -> dict:
             for h in exc_case.history
         ],
         "known_fraud": exc_case.known_fraud,
+        "compare": compare_view(case, exc_case),
     }
 
 
@@ -96,5 +117,5 @@ def case_detail(case: CaseFile, books: Books) -> dict:
         "cleared": case.cleared,
         "fraud_reported_by": case.fraud_reported_by,
         "document_text": render_invoice_text(inv, case.vendor),
-        "exception_cases": [exception_view(e) for e in case.exceptions],
+        "exception_cases": [exception_view(case, e) for e in case.exceptions],
     }

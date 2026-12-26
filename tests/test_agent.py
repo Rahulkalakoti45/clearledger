@@ -7,6 +7,7 @@ from datetime import date, timedelta
 from conftest import TODAY, make_books, make_invoice
 
 from clearledger.agent.case import AGENT_NAME
+from clearledger.agent.compare import copying_the_past, without_memory
 from clearledger.agent.policy import Outcome
 from clearledger.agent.service import ApAgent
 from clearledger.domain.models import Contract, ExceptionType, Resolution
@@ -145,3 +146,34 @@ def case_end(day: date):
     from clearledger.memory.records import end_of_day
 
     return end_of_day(day)
+
+
+def test_the_same_bill_without_memory_goes_to_a_person():
+    agent = ApAgent(LocalMemory(), make_books(received=10_000))
+    teach(agent, 3, Resolution.APPROVE)
+    on = TODAY + timedelta(days=5)
+    [exc] = agent.process(make_invoice(number="NEW", freight=82, on=on)).exceptions
+    off, copy = without_memory(exc, on, 1), copying_the_past(exc, on, 1)
+    assert exc.decision.outcome is Outcome.AUTO_RESOLVED
+    assert off.outcome is Outcome.ESCALATED and off.recommended is None
+    assert copy.outcome is Outcome.AUTO_RESOLVED  # nothing changed, so copying is right too
+
+
+def test_copying_the_past_pays_after_the_contract_changed_and_comparing_changes_nothing():
+    second = Contract(
+        vendor_id="V99",
+        version=2,
+        effective_from=TODAY + timedelta(days=10),
+        unit_prices={"BOX": 40.0},
+        freight_included=True,
+    )
+    agent = ApAgent(LocalMemory(), make_books(received=10_000, extra_contracts=[second]))
+    teach(agent, 4, Resolution.APPROVE)
+    on = TODAY + timedelta(days=12)
+    [exc] = agent.process(make_invoice(number="NEW", freight=80, on=on)).exceptions
+    before = [(p.stale, p.weight) for p in exc.precedents]
+    off, copy = without_memory(exc, on, 2), copying_the_past(exc, on, 2)
+    assert exc.decision.outcome is Outcome.ESCALATED
+    assert off.outcome is Outcome.ESCALATED
+    assert copy.outcome is Outcome.AUTO_RESOLVED and copy.recommended is Resolution.APPROVE
+    assert [(p.stale, p.weight) for p in exc.precedents] == before

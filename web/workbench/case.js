@@ -74,10 +74,35 @@ function questionHtml(e) {
     ${flags ? `<p class="flags">${flags}</p>` : ""}
     ${stale ? `<p class="stale-note"><b>${stale}</b> older decision${stale > 1 ? "s" : ""} ignored: made under a contract that no longer applies.</p>` : ""}
     ${e.memory_error ? `<p class="flag">${esc(e.memory_error)}</p>` : ""}
+    ${compareHtml(e)}
     ${done && !byAgent ? `<p class="resolved-note">“${esc(e.note)}”<span>Remembered for next time</span></p>` : ""}
     ${done ? "" : formHtml(e)}
     ${evidenceHtml(e)}
     ${done && e.type !== "DUPLICATE" ? `<details><summary>Change this decision</summary>${formHtml(e)}</details>` : ""}</section>`;
+}
+
+// The same bill with memory off and on, and what an AI that only copies the past would do.
+const ALONE = { APPROVE: "Approves it", HOLD: "Puts it on hold", DISPUTE: "Disputes it", BLOCK: "Blocks it" };
+function compareHtml(e) {
+  if (!e.compare || state.memory === "none") return "";
+  const { off, copy } = e.compare, on = e.decision;
+  const alone = (d) => d.outcome === "AUTO_RESOLVED";
+  const live = e.precedents.filter((p) => !p.stale).length, stale = e.precedents.length - live;
+  const decisions = (n) => `${n} past decision${n > 1 ? "s" : ""}`;
+  const withMemory = e.known_fraud ? "Stops it. This trick was reported before."
+    : alone(on) ? `${ALONE[on.recommended]} alone, from ${decisions(live)}.`
+    : on.flags.includes("DRIFT") ? "Asks a person. This price keeps rising, bill after bill."
+    : on.flags.includes("OUTSIDE_LEARNED_RANGE") ? "Asks a person. This is more than was ever approved."
+    : on.recommended ? `Asks a person, and suggests: ${on.recommended.toLowerCase()}.`
+    : stale ? `Asks a person. It knows ${decisions(stale)} no longer count${stale > 1 ? "" : "s"}.`
+    : "Asks a person too. Nothing like this is in memory yet, so the answer teaches it.";
+  const differs = alone(copy) && !(alone(on) && on.recommended === copy.recommended);
+  const pays = copy.recommended === "APPROVE";
+  return `<dl class="compare" aria-label="The same bill with memory off and on">
+    <dt>Memory off</dt><dd>${alone(off) ? `${ALONE[off.recommended]} alone.` : "Asks a person, every time."}</dd>
+    <dt class="on">Memory on</dt><dd class="on">${withMemory}</dd>
+    ${differs ? `<dt class="${pays ? "bad" : ""}">Copies the past</dt><dd class="${pays ? "bad" : ""}">${pays ? `Pays the ${rs(e.amount_at_risk)} without asking.` : `${ALONE[copy.recommended]} without asking.`}</dd>` : ""}
+  </dl>`;
 }
 
 function formHtml(e) {

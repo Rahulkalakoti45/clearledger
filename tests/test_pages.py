@@ -48,3 +48,11 @@ def test_plain_and_outdated_addresses_are_checked_every_time(address):
 
 def test_missing_files_stay_missing():
     assert client.get("/static/nope.css").status_code == 404
+
+
+@pytest.mark.parametrize("page", ["/", "/heist"])
+def test_shared_links_show_a_picture(page, monkeypatch):
+    monkeypatch.setenv("RENDER_EXTERNAL_URL", "https://example.test")
+    html = client.get(page).text
+    picture = re.search(r'og:image" content="https://example\.test(/static/[^"]+)"', html)
+    assert picture and client.get(picture[1]).headers["content-type"] == "image/png"

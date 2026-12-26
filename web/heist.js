@@ -42,8 +42,12 @@ function draw() {
   $("#memory").textContent = live ? "Live Hindsight" : "Offline memory";
   $("#memory").title = live ? "Everything learned here is stored in Hindsight. The 62 days of history are held locally." : "";
   $("#memory").classList.toggle("on", live);
-  $("#s-naive").textContent = rs(S.stolen.naive);
-  $("#s-clear").textContent = rs(S.stolen.clearledger);
+  // The figures would give the ending away, so they change once both stamps are down.
+  const taken = S.stolen;
+  setTimeout(() => {
+    $("#s-naive").textContent = rs(taken.naive);
+    $("#s-clear").textContent = rs(taken.clearledger);
+  }, fresh ? LAST_STAMP * 1000 : 0);
   const kinds = [...new Set(S.antibodies.map((a) => a.signal))];
   $("#s-anti").textContent = `${kinds.length} of ${Object.keys(SIGNAL).length}`;
   $("#antibodies").innerHTML = kinds.length
@@ -63,6 +67,8 @@ function draw() {
   fresh = null;
 }
 
+const LAST_STAMP = 1.5;  // seconds after the bills appear
+
 // What the thief hid on the bill.
 const LOOT = { price_hike: "Overcharge", impostor: "GST under a false number", echo: "Billed a second time" };
 
@@ -76,8 +82,16 @@ function billHtml(a, stamp = "") {
 
 function vault(name, r, a, at) {
   const stamp = `<span class="stamp ${r.got_through ? "bad" : "good"} ${a.id === fresh ? "lands" : ""}">${r.got_through ? "Paid" : "Refused"}</span>`;
-  return `<div class="side" style="--at:${at}s"><h3>${name}</h3>${billHtml(a, stamp)}
-    ${r.reasons.map((x) => `<p>${esc(x)}</p>`).join("")}</div>`;
+  return `<div class="side" style="--at:${at}s"><h3>${name}</h3>${billHtml(a, stamp)}</div>`;
+}
+
+// One line on why ClearLedger decided as it did; the rest is for the curious.
+function because(a) {
+  const { reasons } = a.agents.clearledger, list = (items) => items.map((x) => `<li>${esc(x)}</li>`).join("");
+  return `<p class="because">${esc(a.alarmed ? reasons[reasons.length - 1] : reasons[0])}</p>
+    <details class="setup"><summary>${a.prelude.length ? "How you set it up, and what each AI saw" : "What each AI saw"}</summary>
+      ${a.prelude.length ? `<ul>${list(a.prelude)}</ul>` : ""}
+      <p>The AI that copies the past:</p><ul>${list(a.agents.naive.reasons)}</ul><p>ClearLedger:</p><ul>${list(reasons)}</ul></details>`;
 }
 
 // Memory's own account of a reported theft: Hindsight reflects over every fraud it remembers.
@@ -101,7 +115,7 @@ function drawResult() {
   }
   const mine = a.agents.clearledger;
   const head = a.reported ? "It learned your trick."
-    : mine.got_through ? `You did it. ${a.agents.naive.got_through ? "Both AIs" : "ClearLedger"} paid.`
+    : mine.got_through ? `You got away with it.${a.agents.naive.got_through ? " Both paid." : ""}`
     : a.alarmed ? "Caught. It remembered."
     : "ClearLedger didn't fall for it.";
   const again = otherVendor(a);
@@ -110,13 +124,14 @@ function drawResult() {
         ? `<p>Now try the same trick ${again.name === a.vendor ? "again" : "on a different vendor"}.</p><button class="primary" id="again">Try it on ${esc(again.name)}</button>`
         : `<p>That approval no longer counts. There was no warning sign to learn from: the amount was within what this team already accepts.</p>`)
     : mine.got_through ? `<p>Weeks later, the company finds the theft and tells ClearLedger.</p><button class="primary" id="report">Report the theft</button>`
-    : a.alarmed ? `<p>Nobody wrote a rule about ${esc(a.vendor)}. It recognised the trick from the earlier theft.</p><button id="other">Try a different trick</button>`
+    : a.alarmed ? `<p>It has no special rule for ${esc(a.vendor)}. It knew the trick from an earlier theft.</p><button id="other">Try a different trick</button>`
     : `<p>Its normal checks caught this one.</p><button id="other">Try a different trick</button>`;
-  $("#result").innerHTML = `<h2>${head}</h2><p class="sub">${esc(a.title)}, using ${esc(a.vendor)}. Bill of ${rs(a.total)}.</p>
-    ${a.reported ? explanation(a) : `
-    ${a.prelude.length ? `<ul class="prelude">${a.prelude.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}
-    <div class="duo">${vault("AI that copies the past", a.agents.naive, a, .25)}${vault("ClearLedger", mine, a, .85)}</div>`}
-    <div class="next">${next}</div>`;
+  const caught = !a.reported && !mine.got_through;
+  $("#result").innerHTML = a.reported
+    ? `<h2>${head}</h2>${explanation(a)}<div class="next">${next}</div>`
+    : `<div class="ending ${caught ? "caught" : ""} ${a.id === fresh ? "plays" : ""}">
+        <div class="duo">${vault("AI that copies the past", a.agents.naive, a, .3)}${vault("ClearLedger", mine, a, LAST_STAMP)}</div>
+        <div class="after"><h2>${head}</h2>${because(a)}<div class="next">${next}</div></div></div>`;
   if ($("#report")) $("#report").onclick = () => run(async () => {
     S = await api(`/api/heist/attempts/${a.id}/report`, {});
     fresh = null;

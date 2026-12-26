@@ -5,12 +5,9 @@ from __future__ import annotations
 import re
 
 import pytest
-from fastapi.testclient import TestClient
 
 from clearledger.api import pages
-from clearledger.api.app import app
 
-client = TestClient(app)
 PAGES = ["/", "/app", "/heist"]
 
 
@@ -19,7 +16,7 @@ def files_of(html: str) -> list[str]:
 
 
 @pytest.mark.parametrize("page", PAGES)
-def test_every_file_is_asked_for_by_its_contents(page):
+def test_every_file_is_asked_for_by_its_contents(client, page):
     response = client.get(page)
     assert response.headers["cache-control"] == "no-cache"
     files = files_of(response.text)
@@ -31,7 +28,7 @@ def test_every_file_is_asked_for_by_its_contents(page):
         assert "immutable" in answer.headers["cache-control"]
 
 
-def test_a_changed_file_gets_a_new_address(tmp_path, monkeypatch):
+def test_a_changed_file_gets_a_new_address(client, tmp_path, monkeypatch):
     (tmp_path / "landing.html").write_text('<link href="/static/x.css">')
     (tmp_path / "x.css").write_text("body { color: black }")
     monkeypatch.setattr(pages, "WEB_DIR", tmp_path)
@@ -42,16 +39,16 @@ def test_a_changed_file_gets_a_new_address(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("address", ["/static/landing.css", "/static/landing.css?v=0123456789ab"])
-def test_plain_and_outdated_addresses_are_checked_every_time(address):
+def test_plain_and_outdated_addresses_are_checked_every_time(client, address):
     assert client.get(address).headers["cache-control"] == "no-cache"
 
 
-def test_missing_files_stay_missing():
+def test_missing_files_stay_missing(client):
     assert client.get("/static/nope.css").status_code == 404
 
 
 @pytest.mark.parametrize("page", ["/", "/heist"])
-def test_shared_links_show_a_picture(page, monkeypatch):
+def test_shared_links_show_a_picture(client, page, monkeypatch):
     monkeypatch.setenv("RENDER_EXTERNAL_URL", "https://example.test")
     html = client.get(page).text
     picture = re.search(r'og:image" content="https://example\.test(/static/[^"]+)"', html)

@@ -15,6 +15,13 @@ const WORDS = {
 };
 const plain = (code) => WORDS[code] || code.replaceAll("_", " ").toLowerCase();
 
+// Put HTML on the page. The security policy blocks inline styles in it, so a style that is
+// worked out here goes in data-css="..." and is applied by script, which the policy allows.
+function render(target, html) {
+  target.innerHTML = html;
+  for (const el of target.querySelectorAll("[data-css]")) el.style.cssText = el.dataset.css;
+}
+
 // GET without a body, POST with one. Throws an Error whose message can be shown.
 async function api(path, body) {
   const res = await fetch(path, body === undefined ? {} : {

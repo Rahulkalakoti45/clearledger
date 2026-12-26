@@ -76,11 +76,12 @@ class ApAgent:
             exceptions=[self._assess(exc, invoice, version) for exc in exceptions],
         )
         for exc_case in case.exceptions:
-            if exc_case.decision.outcome is Outcome.AUTO_RESOLVED:
+            decision = exc_case.decision
+            if decision.outcome is Outcome.AUTO_RESOLVED and decision.recommended:
                 self.resolve(
                     case,
                     exc_case,
-                    exc_case.decision.recommended,
+                    decision.recommended,
                     by=AGENT_NAME,
                     note=_auto_note(exc_case),
                     on=invoice.invoice_date,

@@ -99,6 +99,8 @@ class CaseFile:
 
     def record_of(self, exc_case: ExceptionCase, on: date) -> ResolutionRecord:
         """The decision on one exception, as it is written to memory."""
+        if exc_case.final is None:
+            raise ValueError("nothing was decided yet")
         return ResolutionRecord(
             invoice_id=self.invoice.id,
             invoice_number=self.invoice.invoice_number,

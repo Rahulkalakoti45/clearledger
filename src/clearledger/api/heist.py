@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import replace
 from typing import Annotated
@@ -32,8 +32,8 @@ spends_credits = [Depends(costly)]
 class ArenaHost:
     """Owns the arena everyone plays in, builds it on first use, one player at a time."""
 
-    def __init__(self, get_settings: Callable[[], Settings]) -> None:
-        self._get_settings = get_settings
+    def __init__(self, settings: Settings) -> None:
+        self._settings = settings
         self._lock = threading.Lock()
         self._arena: Arena | None = None
 
@@ -41,7 +41,7 @@ class ArenaHost:
     def playing(self) -> Iterator[Arena]:
         with self._lock:
             if self._arena is None:
-                self._arena = _new_arena(self._get_settings())
+                self._arena = _new_arena(self._settings)
             yield self._arena
 
     def reset(self) -> None:

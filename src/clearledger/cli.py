@@ -136,10 +136,12 @@ def _user(args: argparse.Namespace, settings: Settings) -> None:
         raise SystemExit(f"error: {err}") from err
 
 
-def _serve(args: argparse.Namespace, _settings: Settings) -> None:
+def _serve(args: argparse.Namespace, settings: Settings) -> None:
     import uvicorn  # only this command needs a web server
 
-    uvicorn.run("clearledger.api.app:app", host=args.host, port=args.port)
+    from clearledger.api.app import create_app
+
+    uvicorn.run(create_app(settings), host=args.host, port=args.port)
 
 
 COMMANDS = {

@@ -18,6 +18,7 @@ import logging
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from typing import Any
 
 from hindsight_client import Hindsight
 
@@ -61,7 +62,7 @@ class PinnedClient:
     "Timeout context manager should be used inside a task". Pinning keeps it on one loop.
     """
 
-    def __init__(self, client: object) -> None:
+    def __init__(self, client: Any) -> None:
         self._client = client
         self._thread = ThreadPoolExecutor(1, thread_name_prefix="hindsight")
         self._ident = self._thread.submit(threading.get_ident).result()
@@ -87,7 +88,7 @@ class PinnedClient:
 class HindsightMemory:
     name = "hindsight"
 
-    def __init__(self, client: Hindsight, bank_id: str) -> None:
+    def __init__(self, client: Hindsight | PinnedClient, bank_id: str) -> None:
         self._client = client
         self.bank_id = bank_id
 

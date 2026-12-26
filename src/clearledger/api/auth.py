@@ -10,21 +10,21 @@ import secrets
 import threading
 import time
 from collections import defaultdict, deque
-from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from clearledger.api.security import RateLimit
-from clearledger.config import Settings
 from clearledger.users import User, UserFile
 
 COOKIE = "clearledger_session"
 SESSION_S = 8 * 60 * 60  # a working day
 MAX_SESSIONS = 1000
 FAILURES, FAILURES_S = 10, 5 * 60  # for one login
+MAX_FAILED = 500  # logins to keep count of; the limit on sign-ins allows 150 in that time
 
 sign_ins = RateLimit(calls=30, seconds=60)
 
@@ -37,21 +37,20 @@ class Session:
 
 
 class Auth:
-    def __init__(self, get_settings: Callable[[], Settings]) -> None:
-        self._get_settings = get_settings
-        self._files: dict[str, UserFile] = {}
+    def __init__(self, users_file: Path | None) -> None:
+        self.users = UserFile(users_file) if users_file else None
+        if self.users:
+            self.users.check()
         self._sessions: dict[str, Session] = {}
         self._failed: dict[str, deque[float]] = defaultdict(deque)
         self._lock = threading.Lock()
 
-    @property
-    def users(self) -> UserFile | None:
-        path = self._get_settings().users_file
-        return self._files.setdefault(str(path), UserFile(path)) if path else None
-
     def sign_in(self, login: str, password: str) -> tuple[str, User]:
         key, now = login.strip().casefold(), time.monotonic()
         with self._lock:
+            if len(self._failed) >= MAX_FAILED:  # made-up logins must not fill the memory
+                live = {k: t for k, t in self._failed.items() if t and now - t[-1] <= FAILURES_S}
+                self._failed = defaultdict(deque, live)
             recent = self._failed[key]
             while recent and now - recent[0] > FAILURES_S:
                 recent.popleft()

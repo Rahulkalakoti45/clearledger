@@ -1,18 +1,21 @@
 name: ci
-on: [push, pull_request]
+on:
+  push: { branches: [main] }
+  pull_request:
 permissions:
   contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with: { python-version: "3.12" }
       - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr  # photo reading
       - run: pip install -e ".[dev]"
-      - run: ruff check . && ruff format --check .
-      - run: pytest -q
+      - run: ruff check . && ruff format --check . && mypy
+      - run: find web -name "*.js" -print0 | xargs -0 -n1 node --check
+      - run: pytest -q --cov --cov-fail-under=90
       - name: 90-day replay (offline memory) must keep zero wrong auto-approvals
         run: clearledger eval --memory local
 
@@ -20,7 +23,7 @@ jobs:
   image:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
       - run: docker build -t clearledger .
       - name: Start it like the website does, and use it
         run: |

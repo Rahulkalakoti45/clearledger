@@ -16,14 +16,14 @@ async function openDossier(vendorId) {
           <span class="muted">${ty.count} decisions</span></div>
         <span class="status ${ty.status}">${ty.status === "autonomous" ? "✦ agent handles this" : "still learning"}</span>
       </div>
-      <div class="share"><div style="width:${pct(ty.agent_share)}"></div></div>
+      <div class="share"><div data-css="width:${pct(ty.agent_share)}"></div></div>
       <div class="muted small">${pct(ty.agent_share)} decided by the agent · ${Object.entries(ty.outcomes).map(([k, v]) => `${v} ${k.toLowerCase()}`).join(" · ")}</div>
-      <div class="dots">${ty.decisions.map((x, i) => `<span class="dot ${OUTCOME_CLASS[x.resolution]} ${x.decided_by === "ClearLedger agent" ? "agent" : "human"} ${x.stale ? "stale" : ""}" style="animation-delay:${i * 18}ms"
+      <div class="dots">${ty.decisions.map((x, i) => `<span class="dot ${OUTCOME_CLASS[x.resolution]} ${x.decided_by === "ClearLedger agent" ? "agent" : "human"} ${x.stale ? "stale" : ""}" data-css="animation-delay:${i * 18}ms"
         title="${esc(`${x.date} · ${x.invoice_number} · ${x.resolution} by ${x.decided_by}${x.variance_pct != null ? ` · ${x.variance_pct.toFixed(2)}%` : ""} · contract v${x.contract_version}${x.stale ? " (outdated)" : ""}\n${x.note}`)}"></span>`).join("")}</div>
       ${ty.habit ? `<blockquote>“${esc(ty.habit)}”<cite>the latest human reason the agent imitates</cite></blockquote>` : ""}
     </div>`).join("");
   const contracts = d.contracts.map((c) => `<li><b>v${c.version}</b> from ${c.effective_from}${c.freight_included ? " · freight included" : ""}<div class="muted small">${esc(c.notes)}</div></li>`).join("");
-  $("#case").innerHTML = `
+  render($("#case"), `
     <div class="dossier">
       <p class="eyebrow">Vendor dossier · as of ${d.as_of}</p>
       <div class="case-head"><div><h2>${esc(d.vendor.name)}</h2>
@@ -40,7 +40,7 @@ async function openDossier(vendorId) {
         <div><h3>Contract history</h3><ul class="contracts">${contracts || "<li class='muted'>No contract yet</li>"}</ul></div>
         <div><h3>Playbook <span class="muted small">Hindsight mental model</span></h3><div id="playbook" class="answer thinking">Asking Hindsight for the playbook…</div></div>
       </div>
-    </div>`;
+    </div>`);
   api(`/api/vendors/${encodeURIComponent(vendorId)}/playbook`)
     .then((r) => { $("#playbook").textContent = r.text; })
     .catch((err) => { $("#playbook").textContent = err.message; })

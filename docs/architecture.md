@@ -25,11 +25,18 @@
 | `agent/precedents.py` | Dedupe recalled facts into precedents; weight by recency and similarity; mark stale ones |
 | `agent/policy.py` | When the agent may act alone; flags that explain why not |
 | `agent/service.py` | `ApAgent`: process an invoice, resolve (learn), learn contracts, ask |
-| `llm/extract.py` | Groq JSON extraction, retries with error feedback, arithmetic check, parser fallback |
+| `agent/immunity.py`, `agent/fraud.py` | Warning signs, antibodies, and healing the memory after a reported fraud |
+| `llm/extract.py` | Chooses the reader: `groq.py` (LLM, retries, checks) or `parser.py` (known layout); `draft.py` is the validated result |
+| `llm/scan.py`, `data/ocr.py` | Photos and scans into a form that a person confirms |
+| `data/reader.py` | Opens uploaded files in a separate, limited process |
 | `data/generator.py` | Seeded 90-day world with vendor habits and the clerk's ground truth |
 | `simulation/session.py` | Steps through invoices; autopilot plays the clerk from ground truth |
+| `simulation/heist.py`, `tricks.py` | Rob the Agent: the arena, and the tricks an attacker can try |
+| `integrations/band.py` | Escalations to a Band room; `band_client.py` is the API, `band_text.py` the wording |
 | `eval/replay.py` | Three agents, metrics, weekly learning curve, SVG chart |
-| `api/` + `web/` | FastAPI and a single-page workbench |
+| `eval/redteam.py` | Every trick on every vendor, before and after learning |
+| `users.py`, `api/auth.py` | Optional personal sign-in |
+| `api/` + `web/` | `create_app(settings)` builds a site that shares nothing with another; plain pages, no build step |
 
 ## Decision policy
 
@@ -50,7 +57,7 @@ older contract version get weight 0 and are shown struck through. The thresholds
 
 ## What is not built yet
 
-* Real PDF and OCR intake: documents are rendered from the synthetic data, then read back
-  through the same LLM/parser path.
+* Intake proven on real invoices: PDFs, photos and scans can be uploaded, but so far they were
+  generated from our own layout.
 * ERP connectors (Tally, SAP B1, Zoho Books) and GSTR-2B reconciliation.
 * Multi-tenant banks (one bank per company) and per-company autonomy limits.

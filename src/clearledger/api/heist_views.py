@@ -7,7 +7,8 @@ from clearledger.agent.immunity import Antibody
 from clearledger.agent.precedents import MIN_WEIGHT
 from clearledger.domain.books import Books
 from clearledger.domain.models import Resolution
-from clearledger.simulation.heist import TRICKS, Arena, Attempt, Trick
+from clearledger.simulation.heist import Arena, Attempt
+from clearledger.simulation.tricks import TRICKS, Trick
 
 
 def antibody_view(antibody: Antibody) -> dict:

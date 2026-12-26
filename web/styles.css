@@ -287,3 +287,4 @@ body.story-on .grid { padding-bottom: 240px; }
   .samples li { display: flex; flex-wrap: wrap; gap: 4px 12px; }
   .samples li a:first-child { flex: 1 1 100%; }
 }
+#eval .grid { stroke: var(--chart-grid); } #eval .tick { fill: var(--chart-text); }

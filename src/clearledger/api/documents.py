@@ -9,20 +9,15 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 
 from clearledger.api.auth import Person
-from clearledger.api.security import costly
+from clearledger.api.security import costly, steps
 from clearledger.api.views import case_detail
 from clearledger.api.workbench import Bench, Workbench
 from clearledger.data import ocr, reader
 from clearledger.data.documents import overcharged_copy, render_invoice_text
 from clearledger.data.pdf import text_to_pdf
 from clearledger.data.photo import photo_of
-from clearledger.llm.extract import (
-    ExtractionError,
-    InvoiceDraft,
-    check_arithmetic,
-    draft_to_invoice,
-    extract_invoice,
-)
+from clearledger.llm.draft import ExtractionError, InvoiceDraft, check_arithmetic, draft_to_invoice
+from clearledger.llm.extract import extract_invoice
 from clearledger.llm.scan import form_from, read_form
 from clearledger.simulation.session import IntakeError
 
@@ -50,14 +45,14 @@ def samples(wb: Bench) -> list[dict]:
     return out
 
 
-@router.get("/api/samples/{invoice_id}.pdf")
+@router.get("/api/samples/{invoice_id}.pdf", dependencies=[Depends(steps)])
 def sample_pdf(wb: Bench, invoice_id: str, overcharge: bool = False) -> Response:
     """A queued invoice as a PDF; `overcharge=true` raises every rate by 3% (demo aid)."""
     name, text = _sample(wb, invoice_id, overcharge)
     return _download(text_to_pdf(text), "application/pdf", f"{name}.pdf")
 
 
-@router.get("/api/samples/{invoice_id}.jpg")
+@router.get("/api/samples/{invoice_id}.jpg", dependencies=[Depends(steps)])
 def sample_photo(wb: Bench, invoice_id: str) -> Response:
     """The same invoice as if someone had photographed it, slightly tilted and in shadow."""
     name, text = _sample(wb, invoice_id, overcharge=False)

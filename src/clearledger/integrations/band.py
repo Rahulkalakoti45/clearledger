@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import contextlib
 import logging
-import re
 import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -25,106 +24,22 @@ from dataclasses import dataclass, field
 
 import httpx
 
-from clearledger.agent.case import CaseFile, ExceptionCase
+from clearledger.agent.case import CaseFile
 from clearledger.domain.errors import ForbiddenDecision
 from clearledger.domain.models import Resolution
+from clearledger.integrations.band_client import BandClient, BandError
+from clearledger.integrations.band_text import (
+    DONE,
+    MENTION,
+    REPLY,
+    TICKET,
+    VERBS,
+    escalation_text,
+)
 
 log = logging.getLogger(__name__)
 
-DEFAULT_URL = "https://app.band.ai/api/v1/agent"
 ROOM_TITLE = "ClearLedger · AP escalations"
-
-# "approve #3 contract allows it", "dispute 3: not on the PO", "@[[uuid]] hold #2 waiting GRN"
-_REPLY = re.compile(
-    r"^\s*(?P<verb>approve|approved|hold|dispute|block|reject)\b[\s:,-]*"
-    r"(?:#?(?P<ref>\d+)\b)?[\s:,-]*(?P<note>.*)$",
-    re.IGNORECASE | re.DOTALL,
-)
-_VERBS = {
-    "approve": Resolution.APPROVE,
-    "approved": Resolution.APPROVE,
-    "hold": Resolution.HOLD,
-    "dispute": Resolution.DISPUTE,
-    "reject": Resolution.DISPUTE,
-    "block": Resolution.BLOCK,
-}
-_DONE = {
-    Resolution.APPROVE: "approved",
-    Resolution.HOLD: "put on hold",
-    Resolution.DISPUTE: "disputed",
-    Resolution.BLOCK: "blocked",
-}
-_TICKET = re.compile(r"#(\d+) needs you")
-_MENTION = re.compile(r"@\[\[[^\]]*\]\]|@[\w.-]+(?:/[\w.-]+)?")  # handles look like owner/agent
-
-
-class BandError(RuntimeError):
-    pass
-
-
-class BandClient:
-    """The handful of Band Agent API calls the bridge needs."""
-
-    def __init__(
-        self,
-        api_key: str,
-        base_url: str = DEFAULT_URL,
-        transport: httpx.BaseTransport | None = None,
-    ) -> None:
-        self._http = httpx.Client(
-            base_url=base_url.rstrip("/"),
-            headers={"X-API-Key": api_key},
-            timeout=20.0,
-            transport=transport,
-        )
-
-    def _call(self, method: str, path: str, **kw) -> dict | None:
-        r = self._http.request(method, path, **kw)
-        if r.status_code == 204:
-            return None
-        if r.status_code >= 400:
-            raise BandError(f"{method} {path} -> {r.status_code}: {r.text[:300]}")
-        return r.json() if r.content else None
-
-    def me(self) -> dict:
-        return self._call("GET", "/me")["data"]
-
-    def chats(self) -> list[dict]:
-        return self._call("GET", "/chats", params={"page_size": 100})["data"]
-
-    def create_chat(self, title: str) -> dict:
-        return self._call("POST", "/chats", json={"chat": {"title": title}})["data"]
-
-    def participants(self, chat_id: str) -> list[dict]:
-        return self._call("GET", f"/chats/{chat_id}/participants")["data"]
-
-    def add_participant(self, chat_id: str, participant_id: str) -> dict:
-        body = {"participant": {"participant_id": participant_id, "role": "member"}}
-        return self._call("POST", f"/chats/{chat_id}/participants", json=body)["data"]
-
-    def send(self, chat_id: str, content: str, mention: dict) -> None:
-        body = {
-            "message": {
-                "content": f"@{mention['handle']} {content}",
-                "mentions": [{k: mention[k] for k in ("id", "handle", "name") if k in mention}],
-            }
-        }
-        self._call("POST", f"/chats/{chat_id}/messages", json=body)
-
-    def recent_messages(self, chat_id: str) -> list[dict]:
-        """The room's history, the agent's own posts included (`/messages` lists only
-        messages addressed to the agent)."""
-        return self._call("GET", f"/chats/{chat_id}/context")["data"] or []
-
-    def next_message(self, chat_id: str) -> dict | None:
-        reply = self._call("GET", f"/chats/{chat_id}/messages/next")
-        if not reply:
-            return None
-        return reply.get("data") or None
-
-    def mark(self, chat_id: str, message_id: str, status: str, error: str = "") -> None:
-        kw = {"json": {"error": error}} if status == "failed" else {}
-        self._call("POST", f"/chats/{chat_id}/messages/{message_id}/{status}", **kw)
 
 
 Apply = Callable[[str, str, Resolution, str, str], None]  # invoice, type, resolution, by, note
@@ -148,7 +63,7 @@ class BandBridge:
     error: str | None = None
     agent: dict = field(default_factory=dict)
     human: dict = field(default_factory=dict)
-    chat_id: str | None = None
+    chat_id: str = ""
     tickets: dict[int, Ticket] = field(default_factory=dict)
     sent: int = 0
     learned: int = 0
@@ -193,7 +108,7 @@ class BandBridge:
             int(m.group(1))
             for msg in recent
             if msg.get("sender_id") == self.agent.get("id")
-            and (m := _TICKET.search(msg.get("content") or ""))
+            and (m := TICKET.search(msg.get("content") or ""))
         ]
         return max(refs, default=0)
 
@@ -232,7 +147,7 @@ class BandBridge:
             ref = self._next_ref
             ticket = Ticket(ref, case.invoice.id, exc.exception.type.value, case.vendor.name)
             name = self.agent.get("name") or "ClearLedger"
-            if self._say(_escalation_text(ref, case, exc, name)):
+            if self._say(escalation_text(ref, case, exc, name)):
                 self.tickets[ref] = ticket
                 self._next_ref += 1
                 self.sent += 1
@@ -294,8 +209,8 @@ class BandBridge:
         return handled
 
     def _handle(self, msg: dict) -> str:
-        text = _MENTION.sub(" ", msg.get("content") or "").strip()
-        m = _REPLY.match(text)
+        text = MENTION.sub(" ", msg.get("content") or "").strip()
+        m = REPLY.match(text)
         if not m:
             return (
                 "I did not understand that. Reply like: approve #3 contract allows freight "
@@ -323,7 +238,7 @@ class BandBridge:
             self.apply(
                 ticket.invoice_id,
                 ticket.exception_type,
-                _VERBS[m["verb"].lower()],
+                VERBS[m["verb"].lower()],
                 clerk,
                 note[:500],
             )
@@ -337,7 +252,7 @@ class BandBridge:
             return f"I could not save the decision on #{ref}. Please send it again."
         ticket.open = False
         self.learned += 1
-        done = _DONE[_VERBS[m["verb"].lower()]]
+        done = DONE[VERBS[m["verb"].lower()]]
         return (
             f'#{ref} {done}: "{note[:120]}". Learned and stored in memory; the next time '
             f"{ticket.vendor} has this exception I can weigh your decision."
@@ -356,23 +271,3 @@ class BandBridge:
                 self.poll_once()
             except Exception as err:  # never let the poller die
                 log.warning("Band poll failed: %s", err)
-
-
-def _escalation_text(ref: int, case: CaseFile, exc: ExceptionCase, agent_name: str) -> str:
-    inv = case.invoice
-    reason = exc.decision.reasons[-1] if exc.decision.reasons else "needs a human decision"
-    reason = reason.rstrip(". ")
-    kind = exc.exception.type.value.replace("_", " ").lower()
-    stale = sum(1 for p in exc.precedents if p.stale)
-    hint = (
-        f" Past decisions: {len(exc.precedents)} ({stale} stale)."
-        if exc.precedents
-        else " No past decisions for this yet."
-    )
-    return (
-        f"#{ref} needs you: {case.vendor.name}, invoice {inv.invoice_number} "
-        f"(₹{inv.total:,.0f}, PO {inv.po_number}).\n"
-        f"{kind}: {exc.exception.summary.rstrip('. ')}.\n"
-        f"Why I did not decide: {reason}.{hint}\n"
-        f"Reply: tag {agent_name}, then approve #{ref} <reason>   (or hold / dispute / block)"
-    )

@@ -57,7 +57,7 @@ def read_scanned_pdf(data: bytes) -> Scan:
         raise ScanError(f"A scanned invoice may have at most {MAX_SCANNED_PAGES} pages.")
     scans = []
     for page in pages:
-        pictures = [i.data for i in page.images]
+        pictures = [i.data for i in page.images if i.data]
         if pictures:
             scans.append(read_image(max(pictures, key=len)))
     if not scans:
@@ -71,11 +71,11 @@ def read_scanned_pdf(data: bytes) -> Scan:
 
 def _open(data: bytes) -> Image.Image:
     try:
-        image = Image.open(io.BytesIO(data), formats=FORMATS)
-        if image.width * image.height > MAX_PIXELS:
+        picture = Image.open(io.BytesIO(data), formats=FORMATS)
+        if picture.width * picture.height > MAX_PIXELS:
             raise ScanError("This picture is too large. Please send a smaller one.")
-        image = ImageOps.exif_transpose(image)  # phones store "rotate me" instead of rotating
-        return image.convert("L")
+        # Phones store "rotate me" instead of rotating.
+        return ImageOps.exif_transpose(picture).convert("L")
     except (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError) as err:
         raise ScanError("This picture is damaged or not a JPEG, PNG or WebP.") from err
 
@@ -138,7 +138,7 @@ def only_ink(image: Image.Image) -> Image.Image:
     paper = small.filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.GaussianBlur(4))
     paper = paper.resize(image.size, Image.Resampling.BICUBIC)
     ink = ImageChops.subtract(paper, image.filter(ImageFilter.GaussianBlur(0.8)))
-    darkest = max(ink.getextrema()[1], 1)
+    darkest = max(ImageStat.Stat(ink).extrema[0][1], 1)
     floor = 0.25 * darkest  # grain is faint next to print
     return ink.point(lambda v: min(255, max(0, int((v - floor) * 255 / (0.55 * darkest)))))
 

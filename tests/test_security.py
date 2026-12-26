@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import inspect
 import os
 import re
 import sys
@@ -10,34 +11,23 @@ import threading
 import time
 
 import pytest
-from conftest import make_books, make_invoice
+from conftest import bench_of, make_books, make_invoice, offline
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from clearledger.api import app as api
+from clearledger.api import auth, cases, documents, heist, status, workbench
 from clearledger.api.pages import WEB_DIR
-from clearledger.api.security import MAX_BODY_BYTES, SecurityMiddleware
+from clearledger.api.security import MAX_BODY_BYTES, RateLimit, SecurityMiddleware
 from clearledger.config import Settings
 from clearledger.data import reader
 from clearledger.data.documents import render_invoice_text
 from clearledger.data.ocr import ScanError
 from clearledger.data.pdf import text_to_pdf
 from clearledger.domain.models import ExceptionType, Resolution
-from clearledger.llm.extract import (
-    ExtractionError,
-    GroqExtractor,
-    InvoiceDraft,
-    parse_known_layout,
-)
+from clearledger.llm.draft import ExtractionError, InvoiceDraft
+from clearledger.llm.groq import GroqExtractor
+from clearledger.llm.parser import parse_known_layout
 from clearledger.matching.matcher import match_invoice
-
-
-@pytest.fixture
-def client(monkeypatch):
-    monkeypatch.setenv("CLEARLEDGER_MEMORY", "local")
-    monkeypatch.setattr(api, "settings", Settings.from_env())
-    monkeypatch.setattr(api, "_bench", None)
-    return TestClient(api.app, raise_server_exceptions=False)
 
 
 def upload(client, invoice, vendor):
@@ -106,7 +96,7 @@ def test_an_unknown_hsn_code_cannot_smuggle_in_a_higher_rate():
 
 
 def test_a_vendor_cannot_bill_another_vendors_order(client):
-    sim = api.bench().sim
+    sim = bench_of(client).sim
     invoice = next(i for i in sim.world.invoices if i.vendor_id == "V06")
     thief = sim.books.vendor("V07")
     stolen = invoice.model_copy(update={"vendor_gstin": thief.gstin, "invoice_number": "X-1"})
@@ -115,7 +105,7 @@ def test_a_vendor_cannot_bill_another_vendors_order(client):
 
 
 def test_nobody_can_approve_a_duplicate_or_pose_as_the_agent(client):
-    sim = api.bench().sim
+    sim = bench_of(client).sim
     invoice = sim.world.invoices[0]
     upload(client, invoice, sim.books.vendor(invoice.vendor_id))
     copy = upload(client, invoice, sim.books.vendor(invoice.vendor_id)).json()
@@ -136,7 +126,7 @@ def test_nobody_can_approve_a_duplicate_or_pose_as_the_agent(client):
     ],
 )
 def test_impossible_documents_go_to_manual_entry(client, pattern, replacement):
-    sim = api.bench().sim
+    sim = bench_of(client).sim
     invoice = sim.world.invoices[0]
     text = render_invoice_text(invoice, sim.books.vendor(invoice.vendor_id))
     response = client.post(
@@ -235,7 +225,7 @@ def test_upstream_errors_are_not_shown_to_visitors(client, monkeypatch):
     def down(**_):
         raise ConnectionError("https://user:secret@memory.internal")
 
-    monkeypatch.setattr(api.bench().sim.memory, "reflect", down)
+    monkeypatch.setattr(bench_of(client).sim.memory, "reflect", down)
     response = client.post("/api/ask", json={"question": "what now?"})
     assert response.status_code == 502 and "secret" not in response.text
 
@@ -246,7 +236,7 @@ def test_keys_are_not_printed_with_the_settings(monkeypatch):
     assert "s3cret" not in repr(Settings.from_env())
 
 
-def test_simultaneous_first_visitors_share_one_workbench(client, monkeypatch):
+def test_simultaneous_first_visitors_share_one_workbench(monkeypatch):
     built = []
 
     class Slow:
@@ -254,8 +244,9 @@ def test_simultaneous_first_visitors_share_one_workbench(client, monkeypatch):
             built.append(self)
             time.sleep(0.05)
 
-    monkeypatch.setattr(api, "Workbench", Slow)
-    threads = [threading.Thread(target=api.bench) for _ in range(5)]
+    monkeypatch.setattr(workbench, "Workbench", Slow)
+    host = workbench.BenchHost(offline())
+    threads = [threading.Thread(target=host.get) for _ in range(5)]
     [t.start() for t in threads]
     [t.join() for t in threads]
     assert len(built) == 1
@@ -319,7 +310,7 @@ def test_a_queue_of_files_does_not_wait_forever(client, monkeypatch):
 
 
 def test_an_unknown_layout_becomes_a_form_instead_of_a_dead_end(client):
-    order = api.bench().sim.world.invoices[0].po_number
+    order = bench_of(client).sim.world.invoices[0].po_number
     page = f"ACME STORES\nYour PO: {order}\nThree things, 500 rupees each\nTotal 1,500.00"
     reading = client.post("/api/invoices/upload", content=page.encode()).json()["reading"]
     assert reading["fields"]["po_number"] == order
@@ -343,3 +334,57 @@ def test_an_access_code_must_be_too_long_to_guess(monkeypatch):
     monkeypatch.setenv("CLEARLEDGER_ACCESS_CODE", "1234")
     with pytest.raises(ValueError, match="at least 12"):
         Settings.from_env()
+
+
+def test_many_uploads_at_once_cannot_freeze_the_site(client, monkeypatch):
+    """Each waiting file holds a thread, and all visitors share 40 of them."""
+    monkeypatch.setattr(reader, "WAIT_S", 1)
+    codes: list[int] = []
+
+    def send():
+        codes.append(client.post("/api/invoices/upload", content=text_to_pdf("x")).status_code)
+
+    with reader._turn:
+        threads = [threading.Thread(target=send) for _ in range(12)]
+        [t.start() for t in threads]
+        time.sleep(0.5)
+        assert len(codes) >= 8 and set(codes) == {503}, "only a few may wait"
+        [t.join() for t in threads]
+    monkeypatch.undo()
+    assert "hello" in reader.read(text_to_pdf("hello")), "the queue is free again"
+
+
+def test_health_needs_no_worker_thread():
+    assert inspect.iscoroutinefunction(status.health)
+
+
+# These read what is already in this process: no memory call, no LLM, nothing heavy.
+FREE = {"/api/health", "/api/eval", "/api/state", "/api/cases/{invoice_id}", "/api/samples"}
+FREE |= {"/api/session", "/api/heist"}
+
+
+def test_every_route_that_can_cost_money_has_a_limit():
+    """A route added later must get a limit, or be listed as free."""
+    limited = 0
+    for module in (auth, cases, documents, heist, status):
+        for route in module.router.routes:
+            if route.path in FREE:
+                continue
+            calls = [d.call for d in route.dependant.dependencies]
+            assert any(isinstance(c, RateLimit) for c in calls), f"{route.path} has no limit"
+            limited += 1
+    assert limited >= 14, "the routes were not found, so nothing was checked"
+
+
+def test_nothing_inline_is_allowed_or_used(client):
+    policy = client.get("/").headers["content-security-policy"]
+    assert "unsafe" not in policy
+    for file in [*WEB_DIR.rglob("*.html"), *WEB_DIR.rglob("*.js")]:
+        found = re.search(r"\bstyle=|<style|\son\w+=\"", file.read_text())
+        assert not found, f"{file.name} uses {found[0]!r}, which browsers will ignore"
+
+
+def test_questions_about_unknown_vendors_are_refused(client):
+    ask = {"question": "what now?", "vendor_id": "V99"}
+    assert client.post("/api/ask", json=ask).status_code == 404
+    assert client.post("/api/ask", json=ask | {"vendor_id": "V" * 41}).status_code == 422

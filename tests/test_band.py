@@ -6,10 +6,12 @@ import json
 
 import httpx
 import pytest
+from conftest import bench_of
 
 from clearledger.agent.case import CaseStatus
 from clearledger.domain.models import Resolution
-from clearledger.integrations.band import ROOM_TITLE, BandBridge, BandClient
+from clearledger.integrations.band import ROOM_TITLE, BandBridge
+from clearledger.integrations.band_client import BandClient
 from clearledger.memory.local_store import LocalMemory
 from clearledger.simulation.session import Simulation
 
@@ -181,18 +183,8 @@ def test_single_open_case_needs_no_number_and_workbench_decisions_close_tickets(
     assert "restarted" not in fake.sent[-1]["content"]
 
 
-def test_workbench_sends_escalations_and_reports_band_status(monkeypatch):
-    from fastapi.testclient import TestClient
-
-    from clearledger.api import app as m
-    from clearledger.config import Settings
-
-    monkeypatch.setattr(
-        m, "settings", Settings(**{**m.settings.__dict__, "memory_backend": "local"})
-    )
-    monkeypatch.setattr(m, "_bench", None)
-    client = TestClient(m.app)
-    wb = m.bench()
+def test_workbench_sends_escalations_and_reports_band_status(client):
+    wb = bench_of(client)
     fake = FakeBand()
     wb.band = _bridge(fake, apply=wb._apply_from_band)
     flush = lambda: wb.band._out.submit(lambda: None).result()  # noqa: E731
@@ -224,9 +216,9 @@ def test_band_style_handles_with_a_slash_are_understood(world):
     fake.inbox.append(
         {
             "id": "h1",
-            "sender_name": "Rahul",
+            "sender_name": "Asha",
             "sender_type": "User",
-            "content": "@rahulkalakoti6/clearledger hold #1 waiting for the GRN",
+            "content": "@asha/clearledger hold #1 waiting for the GRN",
         }
     )
     bridge.poll_once()

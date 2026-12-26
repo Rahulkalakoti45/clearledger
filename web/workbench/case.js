@@ -22,7 +22,7 @@ async function openCase(id) {
 function showCase(c, banner = "") {
   const settled = c.exception_cases.every((e) => e.final !== null);
   const parts = c.exception_cases.map(questionHtml);
-  $("#case").innerHTML = `<div class="case-view">
+  render($("#case"), `<div class="case-view">
     <div class="case-desk">${billHtml(c)}</div>
     <div class="case-ask">${banner ? `<p class="uploaded-banner">${banner}</p>` : ""}
       ${parts.join("") || `<section class="ask"><h2>Nothing to decide.</h2><p class="lead">It matches the order, the goods received and the contract, so it goes on to payment release.</p></section>`}
@@ -32,7 +32,7 @@ function showCase(c, banner = "") {
         <details><summary>Compare the bill with the order</summary>${linesHtml(c)}</details>
         ${settled && c.cleared && !c.fraud_reported_by ? `<details><summary>This turned out to be fraud</summary><p>Its approval is removed from memory. If it carries a known kind of warning sign, the agent will stop that trick at every vendor.</p><button id="btn-fraud">Report as fraud</button></details>` : ""}
       </div>
-    </div></div>`;
+    </div></div>`);
   wireCase(c);
 }
 
@@ -107,7 +107,7 @@ function precedentTable(precedents) {
   return `<table class="prec"><thead><tr><th>Date</th><th>Decided by</th><th>Outcome</th><th class="num">Difference</th><th>How much it counts</th></tr></thead><tbody>${precedents.map((p) => `
     <tr class="${p.stale ? "stale" : ""}" title="${esc(p.note)}"><td>${p.decided_on}</td><td>${esc(p.decided_by)}</td><td>${p.resolution.toLowerCase()}</td>
       <td class="num">${p.variance_pct.toFixed(2)}%</td>
-      <td class="why">${p.stale ? "old contract" : `<span class="wbar" style="width:${Math.max(4, p.weight * 70)}px"></span> ${p.weight.toFixed(2)}`}</td></tr>`).join("")}</tbody></table>`;
+      <td class="why">${p.stale ? "old contract" : `<span class="wbar" data-css="width:${Math.max(4, p.weight * 70)}px"></span> ${p.weight.toFixed(2)}`}</td></tr>`).join("")}</tbody></table>`;
 }
 
 function linesHtml(c) {

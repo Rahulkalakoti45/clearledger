@@ -6,12 +6,13 @@ import json
 import stat
 
 import pytest
+from conftest import offline
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from clearledger.api import app as api
 from clearledger.api import auth as auth_module
+from clearledger.api.app import create_app
 from clearledger.cli import main
-from clearledger.config import Settings
 from clearledger.users import UserFile, UsersError
 
 CLERK, ADMIN = ("asha", "clerk-pass-word"), ("bala", "admin-pass-word")
@@ -26,17 +27,12 @@ def people(tmp_path) -> UserFile:
 
 
 @pytest.fixture
-def site(people, monkeypatch):
+def site(people):
     """A function that gives a new browser on a site with sign-in."""
-    monkeypatch.setenv("CLEARLEDGER_MEMORY", "local")
-    monkeypatch.setenv("CLEARLEDGER_USERS", str(people.path))
-    settings = Settings.from_env()
-    monkeypatch.setattr(api, "settings", settings)
-    monkeypatch.setattr(api, "_bench", None)
-    monkeypatch.setitem(api.app.state._state, "auth", auth_module.Auth(lambda: settings))
+    app = create_app(offline(users_file=people.path))
 
     def browser(who: tuple[str, str] | None = None) -> TestClient:
-        client = TestClient(api.app)
+        client = TestClient(app)
         if who:
             body = {"login": who[0], "password": who[1]}
             assert client.post("/api/session", json=body).status_code == 200
@@ -52,12 +48,7 @@ def waiting_case(client) -> tuple[str, str]:
 
 
 # ---- the demo stays open ---------------------------------------------------------------------
-def test_without_a_users_file_nothing_asks_for_a_login(monkeypatch):
-    monkeypatch.setenv("CLEARLEDGER_MEMORY", "local")
-    monkeypatch.delenv("CLEARLEDGER_USERS", raising=False)
-    monkeypatch.setattr(api, "settings", Settings.from_env())
-    monkeypatch.setattr(api, "_bench", None)
-    client = TestClient(api.app)
+def test_without_a_users_file_nothing_asks_for_a_login(client):
     assert client.get("/api/session").json() == {"sign_in": False, "user": None}
     assert client.post("/api/step", json={"count": 3, "autopilot": True}).status_code == 200
     assert client.post("/api/session", json={"login": "a", "password": "b"}).status_code == 404
@@ -69,7 +60,7 @@ def test_every_data_route_is_locked_unless_listed_here(site):
     public = {"/api/health", "/api/eval", "/api/session", "/", "/app", "/heist"}
     stranger = site()
     locked = 0
-    for path, methods in api.app.openapi()["paths"].items():
+    for path, methods in stranger.app.openapi()["paths"].items():
         for method in methods:
             url = path.replace("{invoice_id}", "x").replace("{vendor_id}", "V01")
             url = url.replace("{attempt_id}", "1")
@@ -207,3 +198,18 @@ def test_the_command_adds_lists_and_removes(tmp_path, monkeypatch, capsys):
     assert UserFile(path).authenticate("dev", "typed-by-a-person")
     main(["user", "remove", "dev", "--file", str(path)])
     assert UserFile(path).all() == {}
+
+
+def test_made_up_logins_do_not_fill_the_memory(people, monkeypatch):
+    monkeypatch.setattr(auth_module, "MAX_FAILED", 5)
+    monkeypatch.setattr(auth_module, "FAILURES_S", -1)  # every failure is already old
+    auth = auth_module.Auth(people.path)
+    for n in range(12):
+        with pytest.raises(HTTPException):
+            auth.sign_in(f"nobody{n}", "some-pass-word")
+    assert len(auth._failed) <= 5
+
+
+def test_a_broken_users_file_stops_the_start(tmp_path):
+    with pytest.raises(UsersError):
+        create_app(offline(users_file=tmp_path / "missing.json"))

@@ -2,33 +2,10 @@
 
 from __future__ import annotations
 
-import pytest
-from fastapi.testclient import TestClient
-
 from clearledger.agent.dossier import AUTONOMOUS, build_dossier
 from clearledger.data.pdf import pdf_to_text, text_to_pdf
 from clearledger.memory.local_store import LocalMemory
 from clearledger.simulation.session import Simulation
-
-
-@pytest.fixture()
-def client(monkeypatch):
-    from clearledger.api import app as app_module
-    from clearledger.config import Settings
-
-    settings = Settings(
-        memory_backend="local",
-        hindsight_url="",
-        hindsight_api_key=None,
-        bank_id="t",
-        groq_api_key=None,
-        groq_model="m",
-        groq_base_url="",
-        seed=7,
-    )
-    monkeypatch.setattr(app_module, "settings", settings)
-    monkeypatch.setattr(app_module, "_bench", None)
-    return TestClient(app_module.app)
 
 
 def upload(client, data: bytes):

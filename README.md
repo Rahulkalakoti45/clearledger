@@ -215,7 +215,7 @@ data model is ready for them); the demo workbench is single-tenant.
 
 ```bash
 pip install -e ".[dev]"
-make test                      # 191 tests, offline (7 need Tesseract)
+make test                      # 198 tests, offline (7 need Tesseract)
 make eval                      # 90-day replay with the offline memory double
 ```
 
@@ -282,14 +282,20 @@ Tesseract is in the Docker image. To read photos when running without Docker:
 - `clearledger serve` listens on this computer only. `--host 0.0.0.0` opens it to the network.
 - Set `CLEARLEDGER_ACCESS_CODE` (12 characters or more) to ask every visitor for a code. Without it, anyone who can
   open the site can use and reset the workbench, which is what a public demo needs.
-- Writes from other websites are refused, bodies are limited to 5 MB, and calls that cost
-  credits share a limit of 40 a minute.
+- Writes from other websites are refused, bodies are limited to 5 MB, and every call that can
+  cost credits or heavy work has a shared limit.
+- Pages may not contain inline scripts or styles, so injected markup can do nothing.
 - Uploaded PDFs and pictures are opened in a separate process with no API keys, limited memory
-  and a deadline, so a hostile file can only stop its own reading.
-- The Docker image installs exact versions (`requirements.lock`, refreshed with `make lock`).
+  and a deadline, so a hostile file can only stop its own reading. Only a few files may wait at
+  once, so a flood of them cannot freeze the site.
+- The Docker image installs exact versions and checks the fingerprint of each package
+  (`requirements.lock`, refreshed with `make lock`). GitHub looks for known vulnerabilities in
+  them on every change and every week (`make audit`).
+- Docker Compose opens its ports to this computer only.
 - In the demo without sign-in, clerk names are typed, not verified. See below for real use.
 
-Each finding from the security reviews is a test in `tests/test_security.py`.
+Each finding from the security reviews is a test in `tests/test_security.py`. To report a
+problem, see [SECURITY.md](SECURITY.md).
 
 ### Personal sign-in
 

@@ -5,11 +5,8 @@ from __future__ import annotations
 import io
 
 import pytest
-from fastapi.testclient import TestClient
 from PIL import Image
 
-from clearledger.api import app as api
-from clearledger.config import Settings
 from clearledger.data import ocr, reader
 from clearledger.data.documents import render_invoice_text
 from clearledger.data.ocr import Scan, ScanError, parse_tsv
@@ -17,14 +14,6 @@ from clearledger.data.photo import photo_of
 from clearledger.llm.scan import fix_gstin, read_form
 
 needs_tesseract = pytest.mark.skipif(not ocr.available(), reason="tesseract is not installed")
-
-
-@pytest.fixture
-def client(monkeypatch):
-    monkeypatch.setenv("CLEARLEDGER_MEMORY", "local")
-    monkeypatch.setattr(api, "settings", Settings.from_env())
-    monkeypatch.setattr(api, "_bench", None)
-    return TestClient(api.app, raise_server_exceptions=False)
 
 
 def page(world, vendor_id="V06") -> tuple:

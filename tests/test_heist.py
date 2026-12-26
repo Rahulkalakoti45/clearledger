@@ -7,13 +7,11 @@ import re
 from datetime import datetime
 
 import pytest
-from conftest import TODAY, make_books, make_invoice
-from fastapi.testclient import TestClient
+from conftest import TODAY, bench_of, make_books, make_invoice
 
 from clearledger.agent.case import CaseFile, CaseStatus
 from clearledger.agent.immunity import Antibody, SignalKind
 from clearledger.agent.service import ApAgent
-from clearledger.api import app as api_module
 from clearledger.api.heist_views import plain_reasons
 from clearledger.cli import load_env_file
 from clearledger.domain.models import Resolution
@@ -21,7 +19,8 @@ from clearledger.eval.redteam import run_redteam
 from clearledger.memory.base import Reflection
 from clearledger.memory.layered import LayeredMemory
 from clearledger.memory.local_store import LocalMemory
-from clearledger.simulation.heist import TRICKS, Arena
+from clearledger.simulation.heist import Arena
+from clearledger.simulation.tricks import TRICKS
 
 
 @pytest.fixture
@@ -152,15 +151,7 @@ def test_benchmark_learns_without_hurting_honest_vendors(world):
     )
 
 
-def test_api_flow(monkeypatch):
-    from clearledger.api import app as api
-    from clearledger.config import Settings
-
-    monkeypatch.setenv("CLEARLEDGER_MEMORY", "local")
-    monkeypatch.setattr(api, "settings", Settings.from_env())
-    monkeypatch.setattr(api, "_bench", None)
-    client = TestClient(api.app)
-    client.post("/api/heist/reset", json={})
+def test_api_flow(client):
     assert client.get("/heist").status_code == 200
     body = {"trick": "impostor", "vendor_id": "V05"}
     state = client.post("/api/heist/attack", json=body).json()
@@ -174,10 +165,10 @@ def test_api_flow(monkeypatch):
     assert client.post("/api/heist/attempts/9/report", json={}).status_code == 404
 
     # the workbench's own memory now holds the lesson
-    memory = api.bench().sim.memory
+    memory = bench_of(client).sim.memory
     assert len(memory.recall(query="?", tags=["antibody"], as_of=datetime(2030, 1, 1))) == 1
     case_id = client.post("/api/step", json={"count": 1}).json()["processed"][0]["invoice_id"]
-    case = api.bench().sim.case(case_id)
+    case = bench_of(client).sim.case(case_id)
     if not case.cleared:
         assert client.post(f"/api/cases/{case_id}/report-fraud", json={}).status_code == 409
 
@@ -271,9 +262,7 @@ def test_the_game_speaks_plainly(arena):
                 assert not re.search(r"weighted|evidence|precedent|[A-Z]+_[A-Z]+", str(reasons))
 
 
-def test_explain_endpoint_survives_a_memory_outage(monkeypatch):
-    client = TestClient(api_module.app)
-    client.post("/api/heist/reset", json={})
+def test_explain_endpoint_survives_a_memory_outage(client, monkeypatch):
     client.post("/api/heist/attack", json={"trick": "impostor", "vendor_id": "V05"})
     client.post("/api/heist/attempts/1/report", json={})
 

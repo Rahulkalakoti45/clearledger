@@ -20,8 +20,9 @@ from clearledger.agent.modes import MODES
 from clearledger.data.world import World
 from clearledger.eval.replay import score
 from clearledger.memory.local_store import LocalMemory
-from clearledger.simulation.heist import TRICKS, Arena
+from clearledger.simulation.heist import Arena
 from clearledger.simulation.session import Simulation
+from clearledger.simulation.tricks import TRICKS
 
 
 def run_redteam(world: World) -> dict:

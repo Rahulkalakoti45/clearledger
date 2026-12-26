@@ -36,6 +36,6 @@ api("/api/eval").then((reports) => {
   const grid = [0, .5, 1].map((t) => `<line x1="46" x2="${W - 16}" y1="${y(t)}" y2="${y(t)}" stroke="#d6ddd8"/>${text(38, y(t) + 4, pct(t), "end")}`).join("");
   const lines = reports.map((r) => `<polyline fill="none" stroke="${AI[r.mode][1]}" stroke-width="${r.mode === "clearledger" ? 4 : 2.5}" stroke-linejoin="round" ${r.mode === "naive-memory" ? 'stroke-dasharray="8 5"' : ""} points="${r.weeks.map((w, i) => `${x(i)},${y(w.automation_rate)}`).join(" ")}"/>`).join("");
   $("#chart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="ClearLedger and the AI that copies the past both rise from 0 to about 100 percent; without memory it stays near 0.">${grid}${lines}${text(x(0), H - 10, "Week 1", "start")}${text(x(weeks - 1), H - 10, `Week ${weeks}`, "end")}</svg>`;
-  $("#proof-table").innerHTML = `<thead><tr><th>AI</th><th class="n">Solved alone</th><th class="n">Wrongly paid</th></tr></thead><tbody>${reports.map((r) =>
-    `<tr class="${r.mode === "clearledger" ? "win" : ""}"><td><span class="key" style="background:${AI[r.mode][1]}"></span>${AI[r.mode][0]}</td><td class="n">${pct(r.automation_rate)}</td><td class="n">${rs(r.wrong_approved_rupees)}</td></tr>`).join("")}</tbody>`;
+  render($("#proof-table"), `<thead><tr><th>AI</th><th class="n">Solved alone</th><th class="n">Wrongly paid</th></tr></thead><tbody>${reports.map((r) =>
+    `<tr class="${r.mode === "clearledger" ? "win" : ""}"><td><span class="key" data-css="background:${AI[r.mode][1]}"></span>${AI[r.mode][0]}</td><td class="n">${pct(r.automation_rate)}</td><td class="n">${rs(r.wrong_approved_rupees)}</td></tr>`).join("")}</tbody>`);
 }).catch(() => { $("#proof").hidden = true; });

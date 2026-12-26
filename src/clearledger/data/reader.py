@@ -26,8 +26,12 @@ COMMAND = [sys.executable, "-m", "clearledger.data.reader"]
 DEADLINE_S = 100
 MEMORY_BYTES = 900 * 1024 * 1024  # address space, on Linux
 WAIT_S = 25  # for the file before this one
+BUSY = "Another document is being read. Please try again in a moment."
 PASS_ON = ("PATH", "LANG", "PYTHONPATH", "TESSDATA_PREFIX", "SYSTEMROOT")
 _turn = threading.Semaphore(1)  # reading is heavy; two at once would starve the site
+# One being read and three waiting. Each holds one of the 40 threads that serve every visitor,
+# so without this a stranger with 40 files could freeze the site.
+_queue = threading.Semaphore(4)
 
 
 class ReaderBusy(ScanError):
@@ -36,12 +40,17 @@ class ReaderBusy(ScanError):
 
 def read(data: bytes) -> str | Scan:
     """Text for a PDF that has some; otherwise what could be read from its pictures."""
-    if not _turn.acquire(timeout=WAIT_S):
-        raise ReaderBusy("Another document is being read. Please try again in a moment.")
+    if not _queue.acquire(blocking=False):
+        raise ReaderBusy(BUSY)
     try:
-        answer = _run(data)
+        if not _turn.acquire(timeout=WAIT_S):
+            raise ReaderBusy(BUSY)
+        try:
+            answer = _run(data)
+        finally:
+            _turn.release()
     finally:
-        _turn.release()
+        _queue.release()
     if "error" in answer:
         raise ScanError(answer["error"])
     if "confidence" in answer:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import random
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from pathlib import Path
@@ -128,7 +129,7 @@ class WorldBuilder:
         day: date,
         number: str,
         contract: Contract,
-        items: list[tuple[Sku, float]],
+        items: Sequence[tuple[Sku, float]],
         *,
         price_factor: dict[str, float] | None = None,
         round_up_prices: bool = False,
@@ -147,7 +148,7 @@ class WorldBuilder:
                 po_number=po_number, vendor_id=vendor.id, issued_on=issued, lines=po_lines
             )
         )
-        first = {sku.code: round(qty * first_lot_share) for sku, qty in items}
+        first: dict[str, float] = {sku.code: round(qty * first_lot_share) for sku, qty in items}
         self.grns.append(
             GoodsReceipt(
                 grn_number=f"GRN-{40000 + self._seq}",
@@ -202,7 +203,7 @@ class WorldBuilder:
 
 
 def _lines(
-    items: list[tuple[Sku, float]],
+    items: Sequence[tuple[Sku, float]],
     contract: Contract,
     price_factor: dict[str, float] | None,
     round_up_prices: bool,

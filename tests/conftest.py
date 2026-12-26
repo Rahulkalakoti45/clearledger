@@ -1,11 +1,16 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date
 
 import pytest
+from fastapi.testclient import TestClient
 
+from clearledger.api.app import create_app
 from clearledger.api.auth import sign_ins
 from clearledger.api.security import costly, steps
+from clearledger.api.workbench import Workbench
+from clearledger.config import Settings
 from clearledger.data.generator import generate_world
 from clearledger.data.world import World
 from clearledger.domain.books import Books
@@ -27,6 +32,31 @@ TODAY = date(2026, 10, 1)
 @pytest.fixture(scope="session")
 def world() -> World:
     return generate_world(7)
+
+
+def offline(**changes) -> Settings:
+    """Settings that never reach the network, whatever the environment says."""
+    plain = Settings(
+        memory_backend="local",
+        hindsight_url="",
+        hindsight_api_key=None,
+        bank_id="test",
+        groq_api_key=None,
+        groq_model="",
+        groq_base_url="",
+        seed=7,
+    )
+    return replace(plain, **changes)
+
+
+@pytest.fixture
+def client() -> TestClient:
+    """A browser on a site of its own."""
+    return TestClient(create_app(offline()), raise_server_exceptions=False)
+
+
+def bench_of(client: TestClient) -> Workbench:
+    return client.app.state.bench.get()
 
 
 def make_books(

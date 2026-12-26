@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-from fastapi.testclient import TestClient
 
 from clearledger.agent.modes import MODES
 from clearledger.eval.replay import run_mode
@@ -29,29 +28,6 @@ def test_clearledger_never_wrongly_approves_while_naive_memory_does(reports):
     assert reports["naive-memory"].wrong_auto_approvals > 0
     assert reports["clearledger"].wrong_auto_approvals == 0
     assert reports["clearledger"].auto_accuracy == 1.0
-
-
-@pytest.fixture()
-def client(monkeypatch):
-    from clearledger.api import app as app_module
-    from clearledger.config import Settings
-
-    monkeypatch.setattr(
-        app_module,
-        "settings",
-        Settings.from_env().__class__(
-            memory_backend="local",
-            hindsight_url="",
-            hindsight_api_key=None,
-            bank_id="t",
-            groq_api_key=None,
-            groq_model="m",
-            groq_base_url="",
-            seed=7,
-        ),
-    )
-    monkeypatch.setattr(app_module, "_bench", None)
-    return TestClient(app_module.app)
 
 
 def test_api_flow_step_review_resolve(client):

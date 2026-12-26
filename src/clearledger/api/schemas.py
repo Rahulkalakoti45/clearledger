@@ -31,7 +31,7 @@ class StepRequest(BaseModel):
 
 
 class ResolveRequest(BaseModel):
-    exception_type: str
+    exception_type: str = Field(max_length=40)
     resolution: Resolution
     clerk: ClerkName = "Priya Sharma"
     note: Reason
@@ -39,7 +39,7 @@ class ResolveRequest(BaseModel):
 
 class AskRequest(BaseModel):
     question: Reason
-    vendor_id: str | None = None
+    vendor_id: str | None = Field(None, max_length=40)
 
 
 class FraudReport(BaseModel):

@@ -76,7 +76,7 @@ def get_case(wb: Bench, invoice_id: str) -> dict:
         raise HTTPException(404, f"unknown invoice {invoice_id}") from err
 
 
-@router.post("/api/cases/{invoice_id}/resolve")
+@router.post("/api/cases/{invoice_id}/resolve", dependencies=[Depends(steps)])
 def resolve(wb: Bench, invoice_id: str, req: ResolveRequest, person: Person) -> dict:
     clerk = person.name if person else req.clerk
     with wb.lock:
@@ -95,7 +95,7 @@ def resolve(wb: Bench, invoice_id: str, req: ResolveRequest, person: Person) -> 
     return case_detail(case, wb.sim.books)
 
 
-@router.post("/api/cases/{invoice_id}/report-fraud")
+@router.post("/api/cases/{invoice_id}/report-fraud", dependencies=[Depends(steps)])
 def report_fraud(wb: Bench, invoice_id: str, req: FraudReport, person: Person) -> dict:
     """A cleared invoice turned out to be fraud: heal the memory and learn an antibody."""
     with wb.lock:
@@ -114,6 +114,8 @@ def report_fraud(wb: Bench, invoice_id: str, req: FraudReport, person: Person) -
 
 @router.post("/api/ask", dependencies=[Depends(costly)])
 def ask(wb: Bench, req: AskRequest) -> dict:
+    if req.vendor_id and req.vendor_id not in wb.sim.books.vendors:
+        raise HTTPException(404, "unknown vendor")
     try:
         return {"answer": wb.sim.agent.ask(req.question, req.vendor_id)}
     except Exception as err:
@@ -130,7 +132,7 @@ def reset(wb: Bench, req: ResetRequest) -> dict:
     return {"memory": wb.sim.memory.name}
 
 
-@router.get("/api/vendors/{vendor_id}/dossier")
+@router.get("/api/vendors/{vendor_id}/dossier", dependencies=[Depends(steps)])
 def vendor_dossier(wb: Bench, vendor_id: str) -> dict:
     if vendor_id not in wb.sim.books.vendors:
         raise HTTPException(404, "unknown vendor")

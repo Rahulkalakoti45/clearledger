@@ -25,15 +25,16 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 MAX_BODY_BYTES = 5 * 1024 * 1024
 OPEN_PATHS = {"/api/health"}  # the hosting platform calls this without credentials
 HEADERS = {
-    # Styles are inline in generated markup; scripts never are.
+    # Nothing inline, not even styles: injected markup can neither run nor disguise itself.
     "Content-Security-Policy": (
-        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+        "default-src 'self'; script-src 'self'; style-src 'self'; "
         "img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'; "
         "frame-ancestors 'none'"
     ),
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "same-origin",
+    "Cross-Origin-Opener-Policy": "same-origin",
     "Strict-Transport-Security": "max-age=31536000",  # browsers ignore it on plain http
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
 }
@@ -56,6 +57,7 @@ class SecurityMiddleware:
                     headers[name] = value
                 if scope["path"].startswith("/api/"):
                     headers["Cache-Control"] = "no-store"
+                    headers["Cross-Origin-Resource-Policy"] = "same-origin"
             await send(message)
 
         refusal = self._refuse(scope)
@@ -138,4 +140,5 @@ class RateLimit:
 
 
 costly = RateLimit(calls=40, seconds=60)
-steps = RateLimit(calls=240, seconds=60)  # cheap offline, but each one is billed on Hindsight
+# Cheap offline, but on Hindsight every step, decision and dossier is billed.
+steps = RateLimit(calls=240, seconds=60)

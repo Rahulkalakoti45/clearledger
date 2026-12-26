@@ -14,13 +14,11 @@ from clearledger.data.documents import render_invoice_text
 from clearledger.data.generator import generate_world
 from clearledger.data.world import World
 from clearledger.domain.models import Invoice, Resolution
-from clearledger.integrations.band import BandBridge, BandClient
-from clearledger.llm.extract import (
-    ExtractionError,
-    GroqExtractor,
-    draft_to_invoice,
-    extract_invoice,
-)
+from clearledger.integrations.band import BandBridge
+from clearledger.integrations.band_client import BandClient
+from clearledger.llm.draft import ExtractionError, draft_to_invoice
+from clearledger.llm.extract import extract_invoice
+from clearledger.llm.groq import GroqExtractor
 from clearledger.simulation.session import Simulation
 
 log = logging.getLogger(__name__)
@@ -44,12 +42,12 @@ class Workbench:
             self.band = BandBridge(
                 BandClient(settings.band_api_key, settings.band_url), apply=self._apply_from_band
             )
-            threading.Thread(target=self._start_band, daemon=True).start()
+            threading.Thread(target=self._start_band, args=[self.band], daemon=True).start()
 
-    def _start_band(self) -> None:
-        self.band.connect(self.settings.band_chat_id, self.settings.band_human_id)
-        if self.band.ready:
-            self.band.start()
+    def _start_band(self, band: BandBridge) -> None:
+        band.connect(self.settings.band_chat_id, self.settings.band_human_id)
+        if band.ready:
+            band.start()
 
     def _apply_from_band(
         self, invoice_id: str, exception_type: str, resolution: Resolution, by: str, note: str
@@ -87,8 +85,23 @@ class Workbench:
             return invoice, "structured"
 
 
+class BenchHost:
+    """Owns the workbench and builds it on first use."""
+
+    def __init__(self, settings: Settings) -> None:
+        self._settings = settings
+        self._lock = threading.Lock()
+        self._bench: Workbench | None = None
+
+    def get(self) -> Workbench:
+        with self._lock:  # two first visitors must not both build it: each build wipes the bank
+            if self._bench is None:
+                self._bench = Workbench(self._settings)
+            return self._bench
+
+
 def _current(request: Request) -> Workbench:
-    return request.app.state.bench()
+    return request.app.state.bench.get()
 
 
 Bench = Annotated[Workbench, Depends(_current)]  # what a route asks for

@@ -82,7 +82,7 @@ function billHtml(a, stamp = "") {
 
 function vault(name, r, a, at) {
   const stamp = `<span class="stamp ${r.got_through ? "bad" : "good"} ${a.id === fresh ? "lands" : ""}">${r.got_through ? "Paid" : "Refused"}</span>`;
-  return `<div class="side" style="--at:${at}s"><h3>${name}</h3>${billHtml(a, stamp)}</div>`;
+  return `<div class="side" data-css="--at:${at}s"><h3>${name}</h3>${billHtml(a, stamp)}</div>`;
 }
 
 // One line on why ClearLedger decided as it did; the rest is for the curious.
@@ -127,11 +127,11 @@ function drawResult() {
     : a.alarmed ? `<p>It has no special rule for ${esc(a.vendor)}. It knew the trick from an earlier theft.</p><button id="other">Try a different trick</button>`
     : `<p>Its normal checks caught this one.</p><button id="other">Try a different trick</button>`;
   const caught = !a.reported && !mine.got_through;
-  $("#result").innerHTML = a.reported
+  render($("#result"), a.reported
     ? `<h2>${head}</h2>${explanation(a)}<div class="next">${next}</div>`
     : `<div class="ending ${caught ? "caught" : ""} ${a.id === fresh ? "plays" : ""}">
         <div class="duo">${vault("AI that copies the past", a.agents.naive, a, .3)}${vault("ClearLedger", mine, a, LAST_STAMP)}</div>
-        <div class="after"><h2>${head}</h2>${because(a)}<div class="next">${next}</div></div></div>`;
+        <div class="after"><h2>${head}</h2>${because(a)}<div class="next">${next}</div></div></div>`);
   if ($("#report")) $("#report").onclick = () => run(async () => {
     S = await api(`/api/heist/attempts/${a.id}/report`, {});
     fresh = null;

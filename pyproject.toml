@@ -20,7 +20,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.5"]
+dev = ["mypy>=1.10", "pip-audit>=2.7", "pytest>=8", "pytest-cov>=5", "ruff>=0.5"]
 
 [project.scripts]
 clearledger = "clearledger.cli:main"
@@ -41,3 +41,13 @@ select = ["E", "F", "I", "B", "UP", "SIM", "C90", "S"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["C90", "S"]
+
+[tool.mypy]
+files = ["src"]
+check_untyped_defs = true
+ignore_missing_imports = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+
+[tool.coverage.run]
+source = ["clearledger"]

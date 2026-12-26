@@ -1,0 +1,7 @@
+# Only what the image needs. Above all, no keys (.env) and no passwords (users*.json).
+*
+!requirements.lock
+!src
+!web
+!eval
+**/__pycache__

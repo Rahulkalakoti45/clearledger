@@ -66,6 +66,11 @@ class PinnedClient:
         self._thread = ThreadPoolExecutor(1, thread_name_prefix="hindsight")
         self._ident = self._thread.submit(threading.get_ident).result()
 
+    def close(self) -> None:
+        """Close the connection on the thread that owns it, then end that thread."""
+        self._thread.submit(self._client.close).result()
+        self._thread.shutdown(wait=False)
+
     def __getattr__(self, name: str):
         attr = getattr(self._client, name)
         if not callable(attr):
@@ -220,6 +225,12 @@ class HindsightMemory:
         except Exception as err:
             log.info("mental model unavailable for %s, using reflect: %s", vendor_id, err)
         return self.reflect(query=question, tags=[f"vendor:{vendor_id}"])
+
+    def close(self) -> None:
+        try:
+            self._client.close()
+        except Exception as err:  # it is being thrown away in any case
+            log.info("closing the Hindsight connection failed: %s", err)
 
     def reset(self) -> None:
         try:

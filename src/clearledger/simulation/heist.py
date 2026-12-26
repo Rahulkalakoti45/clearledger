@@ -170,6 +170,9 @@ class Arena:
         self._insider = 0
         self._copied: set[str] = set()
 
+    def close(self) -> None:
+        self.sims["clearledger"].memory.close()
+
     # ---- the attacker's side ---------------------------------------------------------
     def attack(self, trick_id: str, vendor_id: str, amount: float | None = None) -> Attempt:
         trick = TRICKS[trick_id]

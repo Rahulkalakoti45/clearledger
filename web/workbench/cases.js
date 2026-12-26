@@ -66,11 +66,14 @@ function renderInbox() {
     return;
   }
   $("#inbox").innerHTML = cases.map((c) => `
-    <li data-id="${esc(c.invoice_id)}" class="${c.invoice_id === selected ? "sel" : ""} ${seen.has(c.invoice_id) ? "" : "new"}">
+    <li tabindex="0" role="button" data-id="${esc(c.invoice_id)}" class="${c.invoice_id === selected ? "sel" : ""} ${seen.has(c.invoice_id) ? "" : "new"}">
       <div class="row1"><b>${esc(c.vendor)}</b><span class="pill ${c.status}">${label(c.status)}</span></div>
       <div class="row2"><span>${esc(c.invoice_number)} · ${c.date}</span><span>${rs(c.total)}</span></div>
     </li>`).join("");
-  for (const li of document.querySelectorAll("#inbox li")) li.onclick = () => openCase(li.dataset.id);
+  for (const li of document.querySelectorAll("#inbox li")) {
+    li.onclick = () => openCase(li.dataset.id);
+    li.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); li.click(); } };
+  }
   cases.forEach((c) => seen.add(c.invoice_id));
 }
 

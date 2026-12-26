@@ -165,6 +165,7 @@ Details: [docs/architecture.md](docs/architecture.md) · How Hindsight is used:
 | Groq rate limit (free tier) | Waits as told by `Retry-After`, then retries |
 | Uploaded invoice for an unknown PO or vendor | Rejected to manual entry with the reason; nothing is guessed |
 | Photo or scanned PDF | Read on the server, then a person confirms the form before the agent decides |
+| PDF in a layout we have not seen, about one of our orders | Opens the same form to complete |
 | Photo that is hard to read | Doubtful fields are highlighted; amounts must add up |
 | Same document uploaded twice | Second copy `BLOCK`ed as a duplicate; nobody can approve it |
 | Goods on an order billed again under a new number | Escalate: already billed |
@@ -214,7 +215,7 @@ data model is ready for them); the demo workbench is single-tenant.
 
 ```bash
 pip install -e ".[dev]"
-make test                      # 143 tests, offline (7 need Tesseract)
+make test                      # 159 tests, offline (7 need Tesseract)
 make eval                      # 90-day replay with the offline memory double
 ```
 
@@ -278,10 +279,13 @@ Tesseract is in the Docker image. To read photos when running without Docker:
 ## Security
 
 - `clearledger serve` listens on this computer only. `--host 0.0.0.0` opens it to the network.
-- Set `CLEARLEDGER_ACCESS_CODE` to ask every visitor for a code. Without it, anyone who can
+- Set `CLEARLEDGER_ACCESS_CODE` (12 characters or more) to ask every visitor for a code. Without it, anyone who can
   open the site can use and reset the workbench, which is what a public demo needs.
 - Writes from other websites are refused, bodies are limited to 5 MB, and calls that cost
   credits share a limit of 40 a minute.
+- Uploaded PDFs and pictures are opened in a separate process with no API keys, limited memory
+  and a deadline, so a hostile file can only stop its own reading.
+- The Docker image installs exact versions (`requirements.lock`, refreshed with `make lock`).
 - Clerk names are typed, not verified. Real use needs company sign-in in front of the app.
 
 Each finding from the security review is a test in `tests/test_security.py`.

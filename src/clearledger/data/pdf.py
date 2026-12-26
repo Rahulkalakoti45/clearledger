@@ -11,6 +11,8 @@ import io
 
 from pypdf import PdfReader
 
+from clearledger.data.ocr import ScanError
+
 PAGE_W, PAGE_H = 612, 792  # US Letter in points
 FONT_SIZE, LEADING, MARGIN = 8, 11, 36
 MAX_PAGES = 20
@@ -55,7 +57,7 @@ def text_to_pdf(text: str) -> bytes:
 def pdf_to_text(data: bytes) -> str:
     reader = PdfReader(io.BytesIO(data))
     if len(reader.pages) > MAX_PAGES:
-        raise ValueError(f"an invoice may have at most {MAX_PAGES} pages")
+        raise ScanError(f"An invoice may have at most {MAX_PAGES} pages.")
     return "\n".join(
         page.extract_text(extraction_mode="layout") or "" for page in reader.pages
     ).strip("\n")

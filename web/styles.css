@@ -383,3 +383,4 @@ body.story-on .grid { padding-bottom: 200px; }
   .samples li a:first-child { flex: 1 1 100%; }
   .modal-card { padding: 20px 16px; overflow-x: hidden; }
 }
+.inbox li:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }

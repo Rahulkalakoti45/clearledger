@@ -7,6 +7,8 @@ from dataclasses import dataclass, field
 
 from clearledger.memory.base import MemoryStore, NullMemory
 
+MIN_ACCESS_CODE = 12
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -23,6 +25,12 @@ class Settings:
     band_chat_id: str | None = None
     band_human_id: str | None = None
     access_code: str | None = field(default=None, repr=False)
+
+    def __post_init__(self) -> None:
+        # Guessing is not slowed down (that would let a stranger lock everyone out), so the
+        # code itself has to be too long to guess.
+        if self.access_code and len(self.access_code) < MIN_ACCESS_CODE:
+            raise ValueError(f"CLEARLEDGER_ACCESS_CODE needs at least {MIN_ACCESS_CODE} characters")
 
     @classmethod
     def from_env(cls) -> Settings:

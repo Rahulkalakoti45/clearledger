@@ -34,7 +34,7 @@ function openReading({ fields, doubts }, picture) {
   if (picture) pictureUrl = URL.createObjectURL(picture);
   $("#reading").innerHTML = `
     <h3>Is this right?</h3>
-    <p class="muted">${unsure.size ? "Compare it with the picture. The highlighted fields were hard to read." : "Everything read clearly. Have a quick look before the agent decides."}</p>
+    <p class="muted">${unsure.size ? (picture ? "Compare it with the picture. The highlighted fields were hard to read." : "Compare it with your document. Please complete the highlighted fields.") : "Everything read clearly. Have a quick look before the agent decides."}</p>
     ${pictureUrl ? `<a class="paper" href="${pictureUrl}" target="_blank" rel="noopener"><img src="${pictureUrl}" alt="The invoice you uploaded. Opens full size." /></a>` : ""}
     <form id="reading-form">
       <div class="fields">

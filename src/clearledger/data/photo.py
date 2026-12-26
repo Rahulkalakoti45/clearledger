@@ -31,7 +31,7 @@ def photo_of(
         darker = page.point(lambda v: int(v * (1 - shadow)))
         page = Image.composite(page, darker, light)
     if noise:
-        rng = random.Random(7)
+        rng = random.Random(7)  # noqa: S311 - paper grain
         grain = Image.frombytes("L", (256, 256), rng.randbytes(65536)).resize(page.size)
         page = Image.blend(page, grain, noise / 255)
     page = page.filter(ImageFilter.GaussianBlur(blur))

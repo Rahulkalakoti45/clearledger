@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from clearledger.domain.models import Invoice, Vendor
+from clearledger.domain.models import BUYER_GSTIN, BUYER_NAME, Invoice, Vendor
 
 
 def render_invoice_text(invoice: Invoice, vendor: Vendor) -> str:
@@ -11,7 +11,7 @@ def render_invoice_text(invoice: Invoice, vendor: Vendor) -> str:
         f"{vendor.name}",
         f"GSTIN: {invoice.vendor_gstin}",
         f"Invoice No: {invoice.invoice_number}    Date: {invoice.invoice_date:%d-%m-%Y}",
-        "Buyer: Deccan Fresh Foods Pvt Ltd, Hyderabad (GSTIN 36AADCD7712K1Z4)",
+        f"Buyer: {BUYER_NAME}, Hyderabad (GSTIN {BUYER_GSTIN})",
         f"Your PO: {invoice.po_number}",
         "",
         f"{'Item':<44}{'HSN':>6}{'Qty':>9}{'Rate':>11}{'GST%':>6}{'Amount':>13}",

@@ -96,6 +96,9 @@ class LocalMemory:
     def reset(self) -> None:
         self._docs.clear()
 
+    def close(self) -> None:
+        return None
+
 
 def _fraud_summary(hits: list[MemoryHit]) -> str:
     """Offline stand-in for Hindsight's explanation: the evidence as recorded, no insight."""

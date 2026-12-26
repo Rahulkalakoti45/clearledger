@@ -14,7 +14,7 @@ from clearledger.api.schemas import (
     ResolveRequest,
     StepRequest,
 )
-from clearledger.api.security import costly
+from clearledger.api.security import costly, steps
 from clearledger.api.views import case_detail, case_summary
 from clearledger.api.workbench import Bench
 from clearledger.domain.errors import ForbiddenDecision
@@ -48,7 +48,7 @@ def state(wb: Bench) -> dict:
     }
 
 
-@router.post("/api/step")
+@router.post("/api/step", dependencies=[Depends(steps)])
 def step(wb: Bench, req: StepRequest) -> dict:
     with wb.lock:
         processed = []

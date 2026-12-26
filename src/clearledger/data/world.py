@@ -76,7 +76,7 @@ class World:
 
 class WorldBuilder:
     def __init__(self, seed: int) -> None:
-        self.rng = random.Random(seed)
+        self.rng = random.Random(seed)  # noqa: S311 - a repeatable world, not a secret
         self.vendors: list[Vendor] = []
         self.contracts: list[Contract] = []
         self.pos: list[PurchaseOrder] = []

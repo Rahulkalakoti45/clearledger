@@ -45,6 +45,8 @@ class ArenaHost:
 
     def reset(self) -> None:
         with self._lock:
+            if self._arena is not None:
+                self._arena.close()
             self._arena = None
 
 

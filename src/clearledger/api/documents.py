@@ -11,9 +11,9 @@ from fastapi.responses import Response
 from clearledger.api.security import costly
 from clearledger.api.views import case_detail
 from clearledger.api.workbench import Bench, Workbench
-from clearledger.data import ocr
+from clearledger.data import ocr, reader
 from clearledger.data.documents import overcharged_copy, render_invoice_text
-from clearledger.data.pdf import pdf_to_text, text_to_pdf
+from clearledger.data.pdf import text_to_pdf
 from clearledger.data.photo import photo_of
 from clearledger.llm.extract import (
     ExtractionError,
@@ -28,6 +28,7 @@ from clearledger.simulation.session import IntakeError
 log = logging.getLogger(__name__)
 router = APIRouter()
 MAX_INVOICE_CHARS = 60_000
+CHECKED = "a form checked by a person"
 
 
 @router.get("/api/samples")
@@ -91,18 +92,34 @@ def _process_upload(wb: Workbench, body: bytes) -> dict:
     if not body:
         raise HTTPException(400, "empty upload")
     try:
-        if ocr.is_image(body):
-            return _reading(wb, ocr.read_image(body))
-        text = _read_text(body)
-        if not text.strip():
-            return _reading(wb, ocr.read_scanned_pdf(body))
+        content = reader.read(body) if _needs_reader(body) else body.decode("utf-8")
+    except reader.ReaderBusy as err:
+        raise HTTPException(503, str(err)) from err
     except ocr.ScanError as err:
         raise HTTPException(422, str(err)) from err
+    except UnicodeDecodeError as err:
+        raise HTTPException(422, "This file is not a PDF, a picture or text.") from err
+    if isinstance(content, ocr.Scan):
+        return _reading(wb, content)
+    if len(content) > MAX_INVOICE_CHARS:
+        raise HTTPException(422, "too much text for an invoice; send it to manual entry")
     try:
-        draft, method = extract_invoice(text, wb.extractor)
+        draft, method = extract_invoice(content, wb.extractor)
     except ExtractionError as err:
+        return _form_for_new_layout(wb, content, err)
+    return _decide(wb, draft, method) | {"extracted_text": content[:4000]}
+
+
+def _needs_reader(body: bytes) -> bool:
+    return body[:5] == b"%PDF-" or ocr.is_image(body)
+
+
+def _form_for_new_layout(wb: Workbench, text: str, err: ExtractionError) -> dict:
+    """Clear text we cannot parse, but about one of our orders: let a person complete it."""
+    form = read_form(ocr.Scan(text, dict.fromkeys(text.split(), 100.0)), wb.sim.books)
+    if "po_number" in form["doubts"]:  # nothing ties it to us
         raise HTTPException(422, f"needs manual entry: {err}") from err
-    return _decide(wb, draft, method) | {"extracted_text": text[:4000]}
+    return {"reading": form}
 
 
 @router.post("/api/invoices/confirm", dependencies=[Depends(costly)])
@@ -112,7 +129,7 @@ def confirm_reading(wb: Bench, draft: InvoiceDraft) -> dict:
         check_arithmetic(draft)
     except ValueError as err:
         raise HTTPException(422, "The lines, charges and GST do not add up to the total.") from err
-    return _decide(wb, draft, "photo, checked by a person")
+    return _decide(wb, draft, CHECKED)
 
 
 def _decide(wb: Workbench, draft: InvoiceDraft, method: str) -> dict:
@@ -135,14 +152,3 @@ def _reading(wb: Workbench, scan: ocr.Scan) -> dict:
         except ExtractionError as err:
             log.info("LLM could not read the scan, using the rules: %s", err)
     return {"reading": read_form(scan, wb.sim.books)}
-
-
-def _read_text(body: bytes) -> str:
-    try:
-        text = pdf_to_text(body) if body[:5] == b"%PDF-" else body.decode("utf-8")
-    except Exception as err:  # pypdf raises many types on damaged files
-        log.info("unreadable upload: %s", err)
-        raise HTTPException(422, "could not read this file; send it to manual entry") from err
-    if len(text) > MAX_INVOICE_CHARS:
-        raise HTTPException(422, "too much text for an invoice; send it to manual entry")
-    return text

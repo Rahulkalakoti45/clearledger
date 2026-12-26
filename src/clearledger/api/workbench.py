@@ -70,7 +70,9 @@ class Workbench:
         )
 
     def reset(self, backend: str | None) -> None:
-        self.sim = self._new_sim(backend or self.sim.memory.name)
+        old = self.sim.memory
+        self.sim = self._new_sim(backend or old.name)
+        old.close()
         if self.band:
             self.band.later(self.band.restarted)
 

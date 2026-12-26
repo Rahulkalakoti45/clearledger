@@ -66,6 +66,10 @@ class MemoryStore(Protocol):
 
     def reset(self) -> None: ...
 
+    def close(self) -> None:
+        """Let go of connections. The store is not used afterwards."""
+        ...
+
 
 class NullMemory:
     """Remembers nothing. The agent behaves like a stateless LLM workflow."""
@@ -88,4 +92,7 @@ class NullMemory:
         return Reflection(text="No memory is configured, so nothing has been learned.")
 
     def reset(self) -> None:
+        return None
+
+    def close(self) -> None:
         return None

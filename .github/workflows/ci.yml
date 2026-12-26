@@ -11,7 +11,21 @@ jobs:
         with: { python-version: "3.12" }
       - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr  # photo reading
       - run: pip install -e ".[dev]"
-      - run: ruff check src tests && ruff format --check src tests
+      - run: ruff check . && ruff format --check .
       - run: pytest -q
       - name: 90-day replay (offline memory) must keep zero wrong auto-approvals
         run: clearledger eval --memory local
+
+  # The website runs this image, on this processor type (amd64).
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t clearledger .
+      - name: Start it like the website does, and use it
+        run: |
+          docker run -d --name app -m 512m -e PORT=10000 -e CLEARLEDGER_MEMORY=local -p 8000:10000 clearledger
+          for i in $(seq 30); do curl -sf localhost:8000/api/health && break; sleep 1; done
+          python3 scripts/smoke.py http://localhost:8000
+      - if: failure()
+        run: docker logs app

@@ -6,6 +6,7 @@ shows up here even without a running server.
 
 from __future__ import annotations
 
+import threading
 from datetime import datetime
 from types import SimpleNamespace
 
@@ -200,3 +201,20 @@ def test_all_contracts_are_stored_in_one_request_and_retried_after_an_outage(wor
     assert [len(b) for b in batches] == [8]
     sim.run()
     assert batches[1:] == [["contract:V01:v2"]], "a renewed contract is stored when it starts"
+
+
+def test_starting_over_closes_the_old_connection(world):
+    """Each "Start over" used to leave a connection and a thread behind."""
+    from clearledger.memory.hindsight_store import PinnedClient
+    from clearledger.simulation.heist import Arena
+
+    class Client(FakeClient):
+        closed_on = None
+
+        def close(self):
+            Client.closed_on = threading.get_ident()
+
+    memory = HindsightMemory(PinnedClient(Client()), "bank")
+    owner = memory._client._ident
+    Arena(world, live=memory).close()
+    assert Client.closed_on == owner

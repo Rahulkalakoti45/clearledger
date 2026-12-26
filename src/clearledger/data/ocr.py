@@ -10,8 +10,7 @@ import csv
 import io
 import os
 import shutil
-import subprocess
-import threading
+import subprocess  # noqa: S404 - fixed command, see _read
 from dataclasses import dataclass, field
 
 from PIL import Image, ImageChops, ImageFilter, ImageOps, ImageStat, UnidentifiedImageError
@@ -22,7 +21,6 @@ MAX_PIXELS = 40_000_000  # a 5 MB file can unpack to gigabytes; checked before d
 LONG_EDGE = 2200  # enough for small print; more only costs time
 MAX_SCANNED_PAGES = 3
 TIMEOUT_S = 90
-_one_at_a_time = threading.Semaphore(1)  # reading is heavy; two at once would starve the site
 
 
 class ScanError(ValueError):
@@ -90,15 +88,14 @@ def _read(image: Image.Image) -> Scan:
     image.save(png, "PNG", compress_level=1)
     command = ["tesseract", "stdin", "stdout", "-l", "eng", "--psm", "6", "tsv"]
     try:
-        with _one_at_a_time:
-            done = subprocess.run(
-                command,
-                input=png.getvalue(),
-                capture_output=True,
-                timeout=TIMEOUT_S,
-                check=True,
-                env=os.environ | {"OMP_THREAD_LIMIT": "1"},
-            )
+        done = subprocess.run(  # noqa: S603 - fixed command, the picture goes in as data
+            command,
+            input=png.getvalue(),
+            capture_output=True,
+            timeout=TIMEOUT_S,
+            check=True,
+            env=os.environ | {"OMP_THREAD_LIMIT": "1"},
+        )
     except subprocess.TimeoutExpired as err:
         raise ScanError("Reading this picture took too long. Please try a clearer one.") from err
     except (subprocess.CalledProcessError, OSError) as err:

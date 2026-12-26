@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import base64
+import os
 import re
+import sys
 import threading
 import time
 
@@ -16,7 +18,10 @@ from clearledger.api import app as api
 from clearledger.api.pages import WEB_DIR
 from clearledger.api.security import MAX_BODY_BYTES, SecurityMiddleware
 from clearledger.config import Settings
+from clearledger.data import reader
 from clearledger.data.documents import render_invoice_text
+from clearledger.data.ocr import ScanError
+from clearledger.data.pdf import text_to_pdf
 from clearledger.domain.models import ExceptionType, Resolution
 from clearledger.llm.extract import (
     ExtractionError,
@@ -137,7 +142,11 @@ def test_impossible_documents_go_to_manual_entry(client, pattern, replacement):
     response = client.post(
         "/api/invoices/upload", content=re.sub(pattern, replacement, text).encode()
     )
-    assert response.status_code == 422
+    # Refused, or handed to a person as a form. Never decided, never a crash.
+    assert response.status_code in (200, 422)
+    if response.status_code == 200:
+        assert response.json()["reading"]["doubts"]
+    assert client.get("/api/state").json()["cases"] == []
 
 
 def test_a_page_of_blank_lines_does_not_freeze_the_parser():
@@ -233,7 +242,7 @@ def test_upstream_errors_are_not_shown_to_visitors(client, monkeypatch):
 
 def test_keys_are_not_printed_with_the_settings(monkeypatch):
     for name in ("HINDSIGHT_API_KEY", "GROQ_API_KEY", "BAND_API_KEY", "CLEARLEDGER_ACCESS_CODE"):
-        monkeypatch.setenv(name, "s3cret")
+        monkeypatch.setenv(name, "s3cret-s3cret")
     assert "s3cret" not in repr(Settings.from_env())
 
 
@@ -250,3 +259,87 @@ def test_simultaneous_first_visitors_share_one_workbench(client, monkeypatch):
     [t.start() for t in threads]
     [t.join() for t in threads]
     assert len(built) == 1
+
+
+# ---- files from strangers -------------------------------------------------------------------
+def pdf_with_picture(filter_: bytes, data: bytes = b"xx") -> bytes:
+    picture = (
+        b"<< /Type /XObject /Subtype /Image /Width 10 /Height 10 /BitsPerComponent 8 "
+        b"/ColorSpace /DeviceGray /Filter /%s /Length %d >>\nstream\n%s\nendstream"
+        % (filter_, len(data), data)
+    )
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 9 9] "
+        b"/Resources << /XObject << /I 4 0 R >> >> >>",
+        picture,
+    ]
+    out, offsets = b"%PDF-1.4\n", []
+    for n, body in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n%s\nendobj\n" % (n, body)
+    table = b"".join(b"%010d 00000 n \n" % o for o in offsets)
+    return out + (
+        b"xref\n0 5\n0000000000 65535 f \n%strailer << /Size 5 /Root 1 0 R >>\n"
+        b"startxref\n%d\n%%%%EOF" % (table, len(out))
+    )
+
+
+@pytest.mark.parametrize("kind", [b"JBIG2Decode", b"DCTDecode", b"FlateDecode", b"Nope"])
+def test_damaged_pdfs_are_refused_politely(client, kind):
+    response = client.post("/api/invoices/upload", content=pdf_with_picture(kind))
+    assert response.status_code == 422
+
+
+def test_the_reader_gets_no_secrets(monkeypatch):
+    monkeypatch.setenv("HINDSIGHT_API_KEY", "s3cret-key")
+    show = "import os, json; print(json.dumps({'text': json.dumps(dict(os.environ))}))"
+    monkeypatch.setattr(reader, "COMMAND", [sys.executable, "-c", show])
+    assert os.environ["HINDSIGHT_API_KEY"] and "s3cret-key" not in reader.read(b"")
+
+
+@pytest.mark.parametrize("behaviour", ["import os; os.abort()", "import time; time.sleep(60)"])
+def test_a_file_that_kills_or_hangs_the_reader_harms_nothing_else(monkeypatch, behaviour):
+    monkeypatch.setattr(reader, "COMMAND", [sys.executable, "-c", behaviour])
+    monkeypatch.setattr(reader, "DEADLINE_S", 0.5)
+    start = time.perf_counter()
+    with pytest.raises(ScanError):
+        reader.read(b"file")
+    assert time.perf_counter() - start < 5
+    monkeypatch.undo()
+    assert "hello" in reader.read(text_to_pdf("hello"))  # and the next file is fine
+
+
+def test_a_queue_of_files_does_not_wait_forever(client, monkeypatch):
+    monkeypatch.setattr(reader, "WAIT_S", 0.05)
+    with reader._turn:
+        response = client.post("/api/invoices/upload", content=text_to_pdf("hello"))
+    assert response.status_code == 503 and "try again" in response.json()["detail"]
+
+
+def test_an_unknown_layout_becomes_a_form_instead_of_a_dead_end(client):
+    order = api.bench().sim.world.invoices[0].po_number
+    page = f"ACME STORES\nYour PO: {order}\nThree things, 500 rupees each\nTotal 1,500.00"
+    reading = client.post("/api/invoices/upload", content=page.encode()).json()["reading"]
+    assert reading["fields"]["po_number"] == order
+    assert {"lines", "vendor_gstin", "invoice_number"} <= set(reading["doubts"])
+    stranger = page.replace(order, "PO-NOT-OURS")
+    assert client.post("/api/invoices/upload", content=stranger.encode()).status_code == 422
+
+
+@pytest.mark.parametrize("body", [b"\xff", b"{", b"[]", b"[" * 100_000])
+def test_malformed_requests_get_one_readable_sentence(client, body):
+    response = client.post("/api/invoices/confirm", content=body)
+    assert response.status_code == 422 and isinstance(response.json()["detail"], str)
+
+
+def test_steps_are_limited_because_hindsight_bills_each_one(client):
+    codes = [client.post("/api/step", json={}).status_code for _ in range(241)]
+    assert codes[239] == 200 and codes[240] == 429
+
+
+def test_an_access_code_must_be_too_long_to_guess(monkeypatch):
+    monkeypatch.setenv("CLEARLEDGER_ACCESS_CODE", "1234")
+    with pytest.raises(ValueError, match="at least 12"):
+        Settings.from_env()

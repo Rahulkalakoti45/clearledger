@@ -44,6 +44,9 @@ class LayeredMemory:
         self._live.reset()
         self._rewritten.clear()
 
+    def close(self) -> None:
+        self._live.close()
+
 
 class WriteBuffer(LocalMemory):
     """Holds new memories so that they can be stored together with one `retain_many`.

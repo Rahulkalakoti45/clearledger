@@ -34,6 +34,7 @@ HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "same-origin",
+    "Strict-Transport-Security": "max-age=31536000",  # browsers ignore it on plain http
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
 }
 
@@ -137,3 +138,4 @@ class RateLimit:
 
 
 costly = RateLimit(calls=40, seconds=60)
+steps = RateLimit(calls=240, seconds=60)  # cheap offline, but each one is billed on Hindsight

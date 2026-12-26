@@ -10,7 +10,7 @@ from PIL import Image
 
 from clearledger.api import app as api
 from clearledger.config import Settings
-from clearledger.data import ocr
+from clearledger.data import ocr, reader
 from clearledger.data.documents import render_invoice_text
 from clearledger.data.ocr import Scan, ScanError, parse_tsv
 from clearledger.data.photo import photo_of
@@ -111,8 +111,8 @@ def test_damaged_and_oversized_pictures_are_refused(monkeypatch):
         ocr.read_image(big.getvalue())
 
 
-def test_without_tesseract_the_message_says_what_to_do(client, monkeypatch):
-    monkeypatch.setattr(ocr, "available", lambda: False)
+def test_without_tesseract_the_message_says_what_to_do(client, monkeypatch, tmp_path):
+    monkeypatch.setenv("PATH", str(tmp_path))  # the reader looks for Tesseract there
     response = client.post("/api/invoices/upload", content=photo_of("TAX INVOICE\nhello"))
     assert response.status_code == 422 and "upload a PDF" in response.json()["detail"]
 
@@ -120,7 +120,7 @@ def test_without_tesseract_the_message_says_what_to_do(client, monkeypatch):
 # ---- the flow --------------------------------------------------------------------------------
 def test_a_picture_is_only_decided_after_a_person_confirms(client, world, monkeypatch):
     invoice, text, _ = page(world)
-    monkeypatch.setattr(ocr, "read_image", lambda _: scan_of(text))
+    monkeypatch.setattr(reader, "read", lambda _: scan_of(text))
     answer = client.post("/api/invoices/upload", content=photo_of(text)).json()
     assert client.get("/api/state").json()["cases"] == [], "nothing was decided yet"
 
@@ -130,7 +130,7 @@ def test_a_picture_is_only_decided_after_a_person_confirms(client, world, monkey
     assert refused.status_code == 422 and "do not add up" in refused.json()["detail"]
 
     case = client.post("/api/invoices/confirm", json=fields).json()
-    assert (case["status"], case["read_by"]) == ("STRAIGHT_THROUGH", "photo, checked by a person")
+    assert (case["status"], case["read_by"]) == ("STRAIGHT_THROUGH", "a form checked by a person")
     again = client.post("/api/invoices/confirm", json=fields).json()
     assert again["exceptions"] == ["DUPLICATE"]
 

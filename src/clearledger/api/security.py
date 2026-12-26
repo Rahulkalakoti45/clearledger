@@ -1,6 +1,7 @@
 """What stands between the public internet and the workbench.
 
 * response headers: a strict Content-Security-Policy, no framing, no MIME sniffing;
+* a site open without sign-in for company data answers only to the name "localhost";
 * writes are refused when they come from another website (CSRF);
 * request bodies are cut off at a limit while they arrive, not after;
 * calls that cost LLM or Hindsight credits share one rate limit;
@@ -23,6 +24,7 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 MAX_BODY_BYTES = 5 * 1024 * 1024
+THIS_COMPUTER = {"localhost", "127.0.0.1", "::1"}
 OPEN_PATHS = {"/api/health"}  # the hosting platform calls this without credentials
 HEADERS = {
     # Nothing inline, not even styles: injected markup can neither run nor disguise itself.
@@ -41,9 +43,12 @@ HEADERS = {
 
 
 class SecurityMiddleware:
-    def __init__(self, app: ASGIApp, access_code: str | None = None) -> None:
+    def __init__(
+        self, app: ASGIApp, access_code: str | None = None, *, local_only: bool = False
+    ) -> None:
         self.app = app
         self.access_code = access_code
+        self.local_only = local_only
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -68,6 +73,10 @@ class SecurityMiddleware:
 
     def _refuse(self, scope: Scope) -> JSONResponse | None:
         headers = Headers(scope=scope)
+        if self.local_only and _host(headers) not in THIS_COMPUTER:
+            # Another website can point its own name at this computer ("DNS rebinding"). The
+            # browser then lets it read our pages, but still sends the name it was opened with.
+            return JSONResponse({"detail": "open this site as localhost"}, status_code=403)
         if self.access_code and scope["path"] not in OPEN_PATHS:
             given = _password(headers.get("authorization", ""))
             if not secrets.compare_digest(given.encode(), self.access_code.encode()):
@@ -81,6 +90,13 @@ class SecurityMiddleware:
         length = headers.get("content-length", "")
         if length.isdigit() and int(length) > MAX_BODY_BYTES:
             return JSONResponse({"detail": "files are limited to 5 MB"}, status_code=413)
+        return None
+
+
+def _host(headers: Headers) -> str | None:
+    try:
+        return urlsplit(f"//{headers.get('host', '')}").hostname
+    except ValueError:
         return None
 
 

@@ -91,6 +91,7 @@ function compareHtml(e) {
   const decisions = (n) => `${n} past decision${n > 1 ? "s" : ""}`;
   const withMemory = e.known_fraud ? "Stops it. This trick was reported before."
     : alone(on) ? `${ALONE[on.recommended]} alone, from ${decisions(live)}.`
+    : on.flags.includes("BACKDATED") ? "Asks a person. It is dated before the new contract, but came after it."
     : on.flags.includes("DRIFT") ? "Asks a person. This price keeps rising, bill after bill."
     : on.flags.includes("OUTSIDE_LEARNED_RANGE") ? "Asks a person. This is more than was ever approved."
     : on.recommended ? `Asks a person, and suggests: ${on.recommended.toLowerCase()}.`

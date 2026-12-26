@@ -11,7 +11,7 @@ const WORDS = {
   TAX_RATE_MISMATCH: "Wrong GST", GSTIN_MISMATCH: "Different GSTIN", DUPLICATE: "Duplicate invoice",
   NOVEL: "never seen before", LOW_EVIDENCE: "too few past cases", CONFLICTING_PRECEDENTS: "past decisions disagree",
   STALE_PRECEDENTS: "contract has changed", OUTSIDE_LEARNED_RANGE: "more than ever approved", DRIFT: "price keeps rising",
-  ABOVE_LIMIT: "too much money at stake", MEMORY_DOWN: "memory unavailable", KNOWN_FRAUD: "known trick",
+  ABOVE_LIMIT: "too much money at stake", MEMORY_DOWN: "memory unavailable", KNOWN_FRAUD: "known trick", BACKDATED: "dated before the new contract",
 };
 const plain = (code) => WORDS[code] || code.replaceAll("_", " ").toLowerCase();
 

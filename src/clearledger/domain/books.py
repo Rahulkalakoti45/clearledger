@@ -8,6 +8,7 @@ is invisible to an invoice matched on day 10).
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections import defaultdict
 from datetime import date
 
@@ -40,9 +41,15 @@ HSN_GST_RATES: dict[str, float] = {
 GST_RATES = {0.0, 0.1, 0.25, 1.5, 3.0, 5.0, 6.0, 7.5, 12.0, 18.0, 28.0, 40.0}  # that exist
 
 
+# Greek and Cyrillic capitals that look exactly like Latin ones.
+_LOOKALIKES = str.maketrans("ΑΒΕΖΗΙΚΜΝΟΡΤΥΧАВЕКМНОРСТУХІЈЅ", "ABEZHIKMNOPTYXABEKMHOPCTYXIJS")
+
+
 def _invoice_key(invoice: Invoice) -> tuple[str, str]:
-    """ "inv 7/26" and "INV-7-26" are the same number retyped, so they are duplicates."""
-    return invoice.vendor_id, re.sub(r"[\s/_.\-]+", "-", invoice.invoice_number.strip().upper())
+    """ "inv 7/26", "#INV-7-26" and one with a look-alike dash are the same number retyped."""
+    text = unicodedata.normalize("NFKC", invoice.invoice_number).upper().translate(_LOOKALIKES)
+    text = "".join(c for c in text if unicodedata.category(c) != "Cf")  # invisible characters
+    return invoice.vendor_id, re.sub(r"[\W_]+", "-", text).strip("-") or text
 
 
 class Books:

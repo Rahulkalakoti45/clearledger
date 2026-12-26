@@ -323,6 +323,7 @@ def _orders(
     old = {po.po_number: po for po in known.purchase_orders} if known else {}
     new: dict[str, PurchaseOrder] = {}
     received: dict[str, dict[str, float]] = {}
+    listed: set[tuple[str, str]] = set()
     counted = bool(rows) and all(row.has("received") for row in rows)
     for row in rows:
         number, vendor, issued = row.text("order"), find(row), row.day("date")
@@ -342,8 +343,9 @@ def _orders(
         before = old.get(number)
         if po.vendor_id != vendor or (before and before.vendor_id != vendor):
             row.problem(f"Order {number} belongs to another vendor.")
-        if any(li.sku == item for li in po.lines):
+        if (number, item) in listed:
             row.problem(f"“{item}” is in order {number} twice. Put it on one row.")
+        listed.add((number, item))
         po.lines.append(line)
         received.setdefault(number, {})[item] = arrived
     receipts = [r for r in known.receipts if r.po_number not in new] if known else []

@@ -14,6 +14,7 @@ invoice ──► matcher (deterministic) ──► exceptions
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 from datetime import date, datetime
 
 from clearledger.agent import fraud
@@ -64,7 +65,8 @@ class ApAgent:
         self.fetch_beliefs = fetch_beliefs
 
     # ---- perceive & decide ----------------------------------------------------------
-    def process(self, invoice: Invoice) -> CaseFile:
+    def process(self, invoice: Invoice, arrived: date | None = None) -> CaseFile:
+        """`arrived`: the latest date known when the bill came in, if later than its own."""
         exceptions = match_invoice(invoice, self.books)
         self.books.record_invoice(invoice)
         contract = self.books.active_contract(invoice.vendor_id, invoice.invoice_date)
@@ -75,7 +77,12 @@ class ApAgent:
             contract_version=version,
             exceptions=[self._assess(exc, invoice, version) for exc in exceptions],
         )
+        newer = self.books.active_contract(
+            invoice.vendor_id, max(arrived or invoice.invoice_date, invoice.invoice_date)
+        )
         for exc_case in case.exceptions:
+            if newer and newer.version != version:
+                exc_case.decision = _not_by_old_terms(exc_case.decision, newer)
             decision = exc_case.decision
             if decision.outcome is Outcome.AUTO_RESOLVED and decision.recommended:
                 self.resolve(
@@ -201,6 +208,24 @@ class ApAgent:
     def ask(self, question: str, vendor_id: str | None = None) -> str:
         tags = [vendor_tag(vendor_id)] if vendor_id else []
         return self.memory.reflect(query=question, tags=tags).text
+
+
+def _not_by_old_terms(decision: Decision, newer: Contract) -> Decision:
+    """An earlier date on the bill must not bring an old contract back without a person."""
+    approves = decision.recommended is Resolution.APPROVE
+    if decision.outcome is not Outcome.AUTO_RESOLVED or not approves:
+        return decision
+    reason = (
+        f"The bill is dated before the contract of {newer.effective_from:%d-%m-%Y}, "
+        "but it arrived after that."
+    )
+    return replace(
+        decision,
+        outcome=Outcome.ESCALATED,
+        recommended=None,  # the old approvals are exactly what the date would exploit
+        reasons=[*decision.reasons, reason],
+        flags=[*decision.flags, "BACKDATED"],
+    )
 
 
 def _auto_note(exc_case: ExceptionCase) -> str:

@@ -83,7 +83,7 @@ def _open(data: bytes) -> Image.Image:
 def _read(image: Image.Image) -> Scan:
     if not available():
         raise ScanError("Reading photos is not set up on this computer. Please upload a PDF.")
-    image = ImageOps.invert(straighten(only_ink(_resize(image))))
+    image = ImageOps.invert(without_rules(straighten(only_ink(_resize(image)))))
     png = io.BytesIO()
     image.save(png, "PNG", compress_level=1)
     command = ["tesseract", "stdin", "stdout", "-l", "eng", "--psm", "6", "tsv"]
@@ -141,6 +141,21 @@ def only_ink(image: Image.Image) -> Image.Image:
     darkest = max(ImageStat.Stat(ink).extrema[0][1], 1)
     floor = 0.25 * darkest  # grain is faint next to print
     return ink.point(lambda v: min(255, max(0, int((v - floor) * 255 / (0.55 * darkest)))))
+
+
+def without_rules(ink: Image.Image, length: int = 64) -> Image.Image:
+    """Remove the lines of printed tables, which are otherwise read as 1, | or part of a letter.
+
+    A stretch this long that is ink from end to end is a line: no character is that tall or wide.
+    """
+    for size in (
+        (ink.width, max(1, ink.height // length)),
+        (max(1, ink.width // length), ink.height),
+    ):
+        filled = ink.resize(size, Image.Resampling.BOX).point(lambda v: 255 if v > 190 else 0)
+        lines = filled.resize(ink.size, Image.Resampling.NEAREST)
+        ink = ImageChops.subtract(ink, lines.filter(ImageFilter.MaxFilter(3)))
+    return ink
 
 
 def straighten(ink: Image.Image, limit: float = 8.0) -> Image.Image:

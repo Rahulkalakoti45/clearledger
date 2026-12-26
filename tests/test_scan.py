@@ -208,6 +208,56 @@ def test_gst_in_columns_is_taken_only_when_its_tax_is_printed():
     assert fields["vendor_name"] == "" and "vendor_gstin" in form["doubts"]
 
 
+GST_BETWEEN = """ Test Traders                              TAX INVOICE
+ GSTIN: 36AAXYT1234A1Z5
+Bill to                           Invoice no: DSM/26-27/0101
+Example Shop                      Date: 05-12-2026
+GSTIN: 27AAXYT9999A1Z5
+1     Ball pen, blue (box of 20)     9608      5    BOX    180.00      18%      900.00
+2     Exercise notebook, 200 pages   4820     40    NOS     55.00       0%    2,200.00
+3     24 inch monitor                8528      1    NOS    800.00      18%      800.00
+HSN/SAC     Taxable     CGST rate     CGST     SGST rate     SGST     Total tax
+9608         900.00            9%    81.00            9%    81.00        162.00
+                                   CGST                     153.00
+                                   SGST                     153.00
+                                   Round off                  0.00
+                                   Grand total          ₹ 4,206.00
+"""
+
+
+def test_gst_between_price_and_amount_and_items_without_gst():
+    form = read_form(scan_of(GST_BETWEEN), make_books())
+    fields = form["fields"]
+    found = [
+        (li["description"], li["qty"], li["unit_price"], li["gst_rate"]) for li in fields["lines"]
+    ]
+    assert found == [
+        ("Ball pen, blue (box of 20)", 5, 180, 18),
+        ("Exercise notebook, 200 pages", 40, 55, 0),
+        ("24 inch monitor", 1, 800, 18),
+    ]
+    assert (fields["cgst"], fields["sgst"], fields["grand_total"]) == (153, 153, 4206)
+    assert fields["vendor_gstin"] == "36AAXYT1234A1Z5" and "amounts" not in form["doubts"]
+
+
+@pytest.mark.parametrize(
+    ("values", "rate"),
+    [
+        ("18 % 7 No 500.00 3,500.00", 18),  # as Tally prints it
+        ("7 500.00 3,500.00 9% 315.00 9% 315.00", 18),
+        ("7 500.00 3,500.00 17%", ""),  # no such rate
+        ("7 500.00 3,500.00 5% 18%", ""),  # which one?
+    ],
+)
+def test_a_gst_rate_is_taken_only_when_there_is_no_doubt_which(values, rate):
+    [row] = item_rows(f"1 Box 4819 {values}")
+    assert (row["qty"], row["unit_price"], row["gst_rate"]) == (7, 500, rate)
+
+
+def test_a_discounted_row_is_left_to_the_person():
+    assert item_rows("1 Box 4819 7 500.00 10% 3,150.00") == []
+
+
 @pytest.mark.parametrize(
     "line",
     [

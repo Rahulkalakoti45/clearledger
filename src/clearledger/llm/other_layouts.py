@@ -16,6 +16,7 @@ from clearledger.domain.books import GST_RATES
 MAX_LINE = 300
 _HSN = re.compile(r"(?<!\S)(\d{4}(?:\d{2}){0,2})(?=\s)")
 _NUMBER = re.compile(r"(?<![\w.,])\d[\d,]*(?:\.\d+)?")
+_PERCENT = re.compile(r"(\d{1,2}(?:\.\d{1,2})?)\s*%")
 _ORDINAL = re.compile(r"^\W*\d{1,3}[\s.|)]+(?=\D|\d+\s*[a-z])", re.IGNORECASE)
 
 
@@ -27,7 +28,10 @@ def item_rows(text: str) -> list[dict[str, Any]]:
 def _row(line: str) -> dict[str, Any] | None:
     for hsn in _HSN.finditer(line):
         name = _ORDINAL.sub("", line[: hsn.start()]).strip(" |*[]'’‘")
-        numbers = _numbers(line[hsn.end() :])
+        values = line[hsn.end() :]
+        # A rate of GST may stand anywhere, also between the price and the amount.
+        percents = [float(p) for p in _PERCENT.findall(values)]
+        numbers = _numbers(_PERCENT.sub(" ", values))
         at = _product_at(numbers)
         if at is None or len(name) < 2 or not re.search(r"[^\W\d_]", name):
             continue
@@ -38,7 +42,7 @@ def _row(line: str) -> dict[str, Any] | None:
             "hsn": hsn.group(1),
             "qty": quantity,
             "unit_price": rate,
-            "gst_rate": _gst(rest, amount),
+            "gst_rate": _gst(percents, rest, amount),
         }
     return None
 
@@ -55,8 +59,13 @@ def _product_at(numbers: list[float]) -> int | None:
     return None
 
 
-def _gst(rest: list[float], amount: float) -> float | str:
-    """A rate counts only if its tax is printed in the row as well."""
+def _gst(percents: list[float], rest: list[float], amount: float) -> float | str:
+    """Printed with a % sign. Without one, a rate counts only if its tax is in the row too."""
+    # Not a discount: quantity times rate would not be the amount.
+    if len(percents) == 2 and percents[0] == percents[1] and 2 * percents[0] in GST_RATES:
+        return 2 * percents[0]  # half CGST, half SGST
+    if len(percents) == 1 and percents[0] in GST_RATES:
+        return percents[0]
     for rate in rest:
         times = sum(abs(amount * rate / 100 - n) < 0.02 for n in rest) if rate else 0
         if times == 2 and 2 * rate in GST_RATES:
@@ -75,7 +84,8 @@ def fill_in(fields: dict[str, Any], text: str) -> None:
         return
     same = next((r for r in GST_RATES if abs(goods * r / 100 - tax) < 0.05), "")
     for line in lines:
-        line["gst_rate"] = line["gst_rate"] or same
+        if line["gst_rate"] == "":  # 0 is a rate
+            line["gst_rate"] = same
     if not fields["grand_total"]:
         due = goods + tax + fields["freight"]
         printed = [n for n in _totals(text) if abs(n - due) <= 1]  # bills are often rounded

@@ -255,7 +255,8 @@ src/clearledger/
   simulation/   session (replays the world), heist (attacks the agent)
   eval/         three-agent replay, red-team benchmark, metrics, learning curve
   api/          FastAPI: cases, documents, heist and pages routes; workbench state; security
-web/            landing page, workbench/ and heist page, common.js (no build step)
+web/            landing page, workbench/ and heist page (no build step); tokens.css has the
+                colours, paper.css the bills, stamps and notes all pages share
 tests/          unit, behaviour, contract, security and end-to-end tests
 ```
 

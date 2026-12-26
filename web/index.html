@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -9,11 +9,12 @@
   <link rel="icon" href="/static/favicon-32.png" type="image/png" sizes="32x32" />
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png" />
   <link rel="manifest" href="/static/site.webmanifest" />
-  <meta name="theme-color" content="#0d9488" />
+  <meta name="theme-color" content="#0f3d33" />
+  <link rel="stylesheet" href="/static/tokens.css" />
   <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="stylesheet" href="/static/paper.css" />
 </head>
 <body>
-  <div class="aurora" aria-hidden="true"></div>
   <header class="topbar">
     <div class="brand">
       <a href="/" class="logo">CL</a>
@@ -66,15 +67,19 @@
 
     <section class="panel case" id="case">
       <div class="empty unknown">
-        <canvas id="empty-helix" aria-hidden="true"></canvas>
-        <div class="empty-copy">
-          <p class="eyebrow">Day 1 · memory is empty</p>
-          <h2>Watch the agent <span class="grad">learn.</span></h2>
+        <div>
+          <p class="eyebrow">Day 1. Memory is empty.</p>
+          <h2>Watch the agent learn.</h2>
           <p>It starts knowing nothing. Every decision you make teaches it.</p>
           <div class="empty-cta">
-            <button class="primary demo-only" id="empty-story">▶ Watch the 60-second story</button>
+            <button class="primary demo-only" id="empty-story">Watch the 60-second story</button>
             <button id="empty-next">Process the first invoice</button>
           </div>
+        </div>
+        <div class="empty-desk" aria-hidden="true">
+          <div class="bill"><header><b>Deccan Cold Chain</b><span>DCCL/1842</span></header>
+            <dl><dt>2 truck trips</dt><dd>₹37,000</dd><dt>GST</dt><dd>₹6,660</dd><dt class="sum">Total</dt><dd class="sum">₹43,660</dd></dl></div>
+          <p class="note">You approve it and say why. Next time, it remembers.</p>
         </div>
       </div>
     </section>
@@ -96,7 +101,6 @@
   <div id="upload" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="up-title">
     <div class="modal-card">
       <button class="modal-x" aria-label="Close">×</button>
-      <p class="eyebrow">Real document in · decision out</p>
       <h2 id="up-title">Drop an invoice</h2>
       <label class="drop" id="drop">
         <input type="file" id="file" accept=".pdf,.txt,image/jpeg,image/png,image/webp,application/pdf,text/plain" hidden />
@@ -130,7 +134,7 @@
   </div>
   <div id="story-end" class="modal hidden" role="dialog" aria-modal="true">
     <div class="modal-card end-card">
-      <p class="eyebrow">90 days · 182 invoices · same team</p>
+      <p class="eyebrow">90 days, 182 invoices, the same team</p>
       <h2>Learned, not just remembered.</h2>
       <div class="end-stats">
         <div><b id="end-auto">65%</b><span>handled by the agent</span></div>
@@ -142,7 +146,6 @@
   </div>
   <script src="/static/common.js"></script>
   <script src="/static/session.js"></script>
-  <script src="/static/helix.js"></script>
   <script src="/static/workbench/cases.js"></script>
   <script src="/static/workbench/upload.js"></script>
   <script src="/static/workbench/scan.js"></script>

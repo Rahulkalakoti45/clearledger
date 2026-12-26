@@ -1,100 +1,41 @@
-// Landing page: hero field, live proof numbers, and the three-agent comparison.
-// Comparison data is the real replay output for invoice SVP/26-27/428 (seed 7).
-
-// ---- hero: the 3D memory helix -----------------------------------------------------------
-MemoryHelix($("#ledger-field"), { centerX: () => (innerWidth > 1180 ? 0.66 : 0.5), centerY: 0.52 });
-
-// ---- reveal on scroll, count-up numbers ---------------------------------------------------
-const io = new IntersectionObserver((entries) => {
-  for (const e of entries) if (e.isIntersecting) { e.target.classList.add("shown"); io.unobserve(e.target); }
-}, { threshold: 0.15 });
-document.querySelectorAll(".reveal, .steps li, .flags div").forEach((el, i) => {
-  el.style.setProperty("--d", `${(i % 6) * 70}ms`);
-  io.observe(el);
-});
-
-function countUp(el, target, fmt) {
-  const t0 = performance.now(), dur = 1400;
-  (function tick(now) {
-    const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
-    el.textContent = fmt(target * e);
-    if (k < 1) requestAnimationFrame(tick);
-  })(t0);
-}
-
-// ---- the comparison ---------------------------------------------------------------------
-const PRECEDENTS = [
-  ["2026-11-05", "SVP/26-27/427", "2.25%"], ["2026-11-02", "SVP/26-27/426", "2.78%"],
-  ["2026-10-30", "SVP/26-27/425", "1.92%"], ["2026-10-24", "SVP/26-27/423", "1.94%"],
-  ["2026-10-21", "SVP/26-27/422", "1.70%"],
-];
+// Home page: the three-AI comparison and the measured results.
+// The comparison shows the real replay output for invoice SVP/26-27/428 (seed 7).
+const PAST = [["5 November", "2.25%"], ["2 November", "2.78%"], ["30 October", "1.92%"], ["24 October", "1.94%"]];
 const MODES = {
-  none: {
-    cls: "meh", verdict: "Escalated · knows nothing about this vendor", note: "every exception, every time",
-    memory: [], why: ["No memory: this is the 15th freight exception from this vendor, and it looks like the first.",
-      "A clerk spends 12 minutes rediscovering the arrangement, again."],
-  },
-  naive: {
-    cls: "bad", verdict: "Auto-approved · ₹4,085 paid that is no longer owed", note: "confidence 100%",
-    memory: PRECEDENTS.map((p) => [...p, false]),
-    why: ["14 past freight lines from this vendor were all approved.", "All 14 say approve, so it approves.",
-      "It never checks that contract v2, effective today, includes freight."],
-  },
-  clear: {
-    cls: "ask", verdict: "Escalated · the old approvals no longer apply", note: "the contract has changed",
-    memory: PRECEDENTS.map((p) => [...p, true]),
-    why: ["Recalled 14 approvals, all decided under contract v1.", "Contract v2 (freight included) is in force from 8 Nov, so they carry no weight.",
-      "It escalates. The clerk disputes, and the agent remembers that instead."],
-  },
+  none: { stamp: ["Asks you", "wait"], title: "It has no idea who this is.",
+    why: "The 15th delivery charge from this vendor looks like the first. A person works it out again, every time.", past: null },
+  naive: { stamp: ["Paid", "bad"], title: "Approved 14 times, so approved again.",
+    why: "It never checks that the contract changed. ₹4,085 is paid that nobody owes.", past: "" },
+  clear: { stamp: ["Asks you", "good"], title: "Those 14 approvals no longer count.",
+    why: "They were made under the old contract. The new one includes delivery, so it stops and asks. Your answer becomes what it remembers.", past: "stale" },
 };
 
 function show(mode) {
-  const m = MODES[mode];
-  document.querySelectorAll(".toggle button").forEach((b) => b.classList.toggle("on", b.dataset.mode === mode));
-  const v = $("#verdict");
-  v.className = "verdict " + m.cls;
-  v.innerHTML = `<span>${m.verdict}</span><small>${m.note}</small>`;
-  $("#memlist").innerHTML = m.memory.length
-    ? m.memory.map(([d, inv, varp, stale], i) => `<li class="${stale ? "stale" : ""}" style="animation-delay:${i * 50}ms">
-        <span class="d">${d}</span><span>${inv} · ${varp}</span><span class="r">APPROVE</span></li>`).join("")
-      + `<li class="empty">… and 9 more, all under contract v1</li>`
-    : `<li class="empty">Nothing. Memory is off.</li>`;
-  $("#whylist").innerHTML = m.why.map((t, i) => `<li style="animation-delay:${i * 70}ms">${t}</li>`).join("");
+  const m = MODES[mode], stamp = $("#verdict");
+  for (const b of document.querySelectorAll(".toggle button")) b.setAttribute("aria-pressed", b.dataset.mode === mode);
+  stamp.textContent = m.stamp[0];
+  stamp.className = `stamp ${m.stamp[1]}`;
+  void stamp.offsetWidth;  // so that the stamp lands again
+  stamp.classList.add("lands");
+  $("#why-title").textContent = m.title;
+  $("#why").textContent = m.why;
+  $("#memlist").innerHTML = m.past === null ? "" : PAST.map(([day, share]) =>
+    `<li class="${m.past}"><span>${day}, ${share}</span><span>approved</span></li>`).join("") + `<li class="${m.past}"><span>and 10 more</span><span>approved</span></li>`;
 }
-document.querySelectorAll(".toggle button").forEach((b) => (b.onclick = () => show(b.dataset.mode)));
+for (const b of document.querySelectorAll(".toggle button")) b.onclick = () => show(b.dataset.mode);
 show("clear");
 
-// ---- live proof from eval/results ---------------------------------------------------------
-fetch("/api/eval").then((r) => r.json()).then((reports) => {
+const AI = {
+  stateless: ["No memory", "#8a9891"], "naive-memory": ["Copies the past", "#c22a22"], clearledger: ["ClearLedger", "#0f5f4a"],
+};
+api("/api/eval").then((reports) => {
   if (!reports.length) return;
-  const by = Object.fromEntries(reports.map((r) => [r.mode, r]));
-  const cl = by.clearledger, naive = by["naive-memory"];
-  const stats = {
-    automation: [cl?.automation_rate ?? 0.65, pct], wrong: [cl?.wrong_approved_rupees ?? 0, rs],
-    naive: [naive?.wrong_approved_rupees ?? 27849, rs], hours: [cl?.hours_saved ?? 14, (v) => v.toFixed(0) + " h"],
-  };
-  const statObs = new IntersectionObserver((es) => {
-    if (!es[0].isIntersecting) return;
-    for (const [k, [v, f]] of Object.entries(stats)) { const el = $(`[data-stat="${k}"]`); if (el) countUp(el, v, f); }
-    statObs.disconnect();
-  }, { threshold: 0.4 });
-  statObs.observe($("#stats"));
-
-  const colors = { stateless: "#5b6b69", "naive-memory": "#fbbf24", clearledger: "#34d399" };
-  const names = { stateless: "No memory", "naive-memory": "Naive memory", clearledger: "ClearLedger" };
-  const W = 640, H = 300, n = Math.max(...reports.map((r) => r.weeks.length));
-  const x = (i) => 44 + (W - 60) * (i / Math.max(n - 1, 1));
-  const y = (v) => 16 + (H - 50) * (1 - v);
-  const grid = [0, 0.25, 0.5, 0.75, 1].map((t) => `<line x1="44" x2="${W - 16}" y1="${y(t)}" y2="${y(t)}" style="stroke:var(--line)"/>
-      <text x="36" y="${y(t) + 4}" text-anchor="end" font-size="11" style="fill:var(--muted)">${pct(t)}</text>`).join("");
-  const lines = reports.map((r) => {
-    const pts = r.weeks.map((wk, i) => `${x(i)},${y(wk.automation_rate)}`).join(" ");
-    return `<polyline class="draw" pathLength="1" fill="none" stroke="${colors[r.mode]}" stroke-width="${r.mode === "clearledger" ? 3.2 : 2}" stroke-linejoin="round" points="${pts}"/>`;
-  }).join("");
-  const ticks = Array.from({ length: n }, (_, i) => `<text x="${x(i)}" y="${H - 12}" text-anchor="middle" font-size="11" style="fill:var(--muted)">W${i + 1}</text>`).join("");
-  $("#chart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" font-family="Inter, system-ui">${grid}${ticks}${lines}</svg>
-    <p class="tiny" style="margin:8px 4px 0">Share of each week's exceptions resolved without a human</p>`;
-  $("#proof-table").innerHTML = `<thead><tr><th>Agent</th><th class="n">Automated</th><th class="n">Accuracy alone</th><th class="n">Wrongly paid</th></tr></thead><tbody>
-    ${reports.map((r) => `<tr class="${r.mode === "clearledger" ? "win" : ""}"><td><span class="dot" style="background:${colors[r.mode]}"></span>${names[r.mode]}</td>
-      <td class="n">${pct(r.automation_rate)}</td><td class="n">${(r.auto_accuracy * 100).toFixed(1)}%</td><td class="n">${rs(r.wrong_approved_rupees)}</td></tr>`).join("")}</tbody>`;
-}).catch(() => {});
+  const W = 640, H = 330, weeks = Math.max(...reports.map((r) => r.weeks.length));
+  const x = (i) => 46 + (W - 62) * (i / Math.max(weeks - 1, 1)), y = (v) => 14 + (H - 50) * (1 - v);
+  const text = (tx, ty, s, anchor) => `<text x="${tx}" y="${ty}" text-anchor="${anchor}" font-size="13" fill="#55635d">${s}</text>`;
+  const grid = [0, .5, 1].map((t) => `<line x1="46" x2="${W - 16}" y1="${y(t)}" y2="${y(t)}" stroke="#d6ddd8"/>${text(38, y(t) + 4, pct(t), "end")}`).join("");
+  const lines = reports.map((r) => `<polyline fill="none" stroke="${AI[r.mode][1]}" stroke-width="${r.mode === "clearledger" ? 4 : 2.5}" stroke-linejoin="round" ${r.mode === "naive-memory" ? 'stroke-dasharray="8 5"' : ""} points="${r.weeks.map((w, i) => `${x(i)},${y(w.automation_rate)}`).join(" ")}"/>`).join("");
+  $("#chart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="ClearLedger and the AI that copies the past both rise from 0 to about 100 percent; without memory it stays near 0.">${grid}${lines}${text(x(0), H - 10, "Week 1", "start")}${text(x(weeks - 1), H - 10, `Week ${weeks}`, "end")}</svg>`;
+  $("#proof-table").innerHTML = `<thead><tr><th>AI</th><th class="n">Solved alone</th><th class="n">Wrongly paid</th></tr></thead><tbody>${reports.map((r) =>
+    `<tr class="${r.mode === "clearledger" ? "win" : ""}"><td><span class="key" style="background:${AI[r.mode][1]}"></span>${AI[r.mode][0]}</td><td class="n">${pct(r.automation_rate)}</td><td class="n">${rs(r.wrong_approved_rupees)}</td></tr>`).join("")}</tbody>`;
+}).catch(() => { $("#proof").hidden = true; });

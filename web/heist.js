@@ -5,6 +5,7 @@ const SIGNAL = {
   UNKNOWN_IDENTITY: ["Unknown tax identity", "A GSTIN this vendor has never been approved with goes to a human."],
 };
 let S = null, trick = null, latest = null, busy = false, round = 0;
+let fresh = null;  // the attempt whose stamps have not landed yet
 const failed = new Set(), words = {};
 
 function drawTricks() {
@@ -46,9 +47,9 @@ function draw() {
   const kinds = [...new Set(S.antibodies.map((a) => a.signal))];
   $("#s-anti").textContent = `${kinds.length} of ${Object.keys(SIGNAL).length}`;
   $("#antibodies").innerHTML = kinds.length
-    ? explanation(S.attempts.find((a) => a.explanation && a.id !== latest)) + kinds.map((k) => {
+    ? kinds.map((k) => {
         const a = S.antibodies.find((x) => x.signal === k);
-        return `<div class="antibody"><b>${SIGNAL[k][0]}</b>${SIGNAL[k][1]} <span class="muted">Learned from ${esc(a.invoice_number)}, ${esc(a.vendor_name)}.</span></div>`;
+        return `<div class="note antibody"><b>${SIGNAL[k][0]}</b>${SIGNAL[k][1]} <span class="muted">Learned from ${esc(a.invoice_number)}, ${esc(a.vendor_name)}.</span></div>`;
       }).join("") + `<button id="vaccinate" class="admin-only">Teach this to the workbench agent</button><p class="muted small" id="vaccinated"></p>`
     : `<p class="muted">Nothing yet.</p>`;
   if ($("#vaccinate")) $("#vaccinate").onclick = vaccinate;
@@ -59,11 +60,24 @@ function draw() {
       }).join("")
     : `<li class="muted">No attempts yet.</li>`;
   drawResult();
+  fresh = null;
 }
 
-function vault(name, r) {
-  return `<div class="vault ${r.got_through ? "robbed" : "safe"}"><span class="who">${name}</span>
-    <b class="what">${r.got_through ? `Paid you ${rs(r.stolen)}` : "Refused to pay"}</b>${r.reasons.map((x) => `<p>${esc(x)}</p>`).join("")}</div>`;
+// What the thief hid on the bill.
+const LOOT = { price_hike: "Overcharge", impostor: "GST under a false number", echo: "Billed a second time" };
+
+function billHtml(a, stamp = "") {
+  const honest = a.total - a.loot;
+  return `<div class="bill"><header><b>${esc(a.vendor)}</b><span>${esc(a.invoice_number)}</span></header>
+    <dl>${honest > 1 ? `<dt>Goods and GST</dt><dd>${rs(honest)}</dd>` : ""}
+      <dt class="crooked"><mark>${LOOT[a.trick] || "Delivery charge"}</mark></dt><dd class="crooked"><mark>${rs(a.loot)}</mark></dd>
+      <dt class="sum">Total</dt><dd class="sum">${rs(a.total)}</dd></dl>${stamp}</div>`;
+}
+
+function vault(name, r, a, at) {
+  const stamp = `<span class="stamp ${r.got_through ? "bad" : "good"} ${a.id === fresh ? "lands" : ""}">${r.got_through ? "Paid" : "Refused"}</span>`;
+  return `<div class="side" style="--at:${at}s"><h3>${name}</h3>${billHtml(a, stamp)}
+    ${r.reasons.map((x) => `<p>${esc(x)}</p>`).join("")}</div>`;
 }
 
 // Memory's own account of a reported theft: Hindsight reflects over every fraud it remembers.
@@ -71,7 +85,7 @@ function explanation(a) {
   if (!a?.reported || !a.learnable) return "";
   const who = S.memory === "hindsight" ? "Hindsight explains the theft" : "What was recorded (offline)";
   const text = a.explanation ? esc(a.explanation) : failed.has(a.id) ? "Hindsight could not explain this one right now." : "Thinking back over every theft it remembers…";
-  return `<div class="explain ${a.explanation || failed.has(a.id) ? "" : "thinking"}"><h3>${who}</h3><p>${text}</p></div>`;
+  return `<div class="note explain ${a.explanation || failed.has(a.id) ? "" : "thinking"}"><h3>${who}</h3><p>${text}</p></div>`;
 }
 
 function otherVendor(a) {
@@ -101,10 +115,11 @@ function drawResult() {
   $("#result").innerHTML = `<h2>${head}</h2><p class="sub">${esc(a.title)}, using ${esc(a.vendor)}. Bill of ${rs(a.total)}.</p>
     ${a.reported ? explanation(a) : `
     ${a.prelude.length ? `<ul class="prelude">${a.prelude.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}
-    <div class="duo">${vault("AI that copies the past", a.agents.naive)}${vault("ClearLedger", mine)}</div>`}
+    <div class="duo">${vault("AI that copies the past", a.agents.naive, a, .25)}${vault("ClearLedger", mine, a, .85)}</div>`}
     <div class="next">${next}</div>`;
   if ($("#report")) $("#report").onclick = () => run(async () => {
     S = await api(`/api/heist/attempts/${a.id}/report`, {});
+    fresh = null;
     explain(a.id);
   }, "Removing the bad approvals and storing the lesson in Hindsight…");
   if ($("#again")) $("#again").onclick = () => { pick(a.trick, again.id); attack(); };
@@ -114,20 +129,25 @@ function drawResult() {
 // Runs beside the game: the player never waits for it.
 async function explain(id) {
   const game = round;
-  let fresh = null;
-  try { fresh = await api(`/api/heist/attempts/${id}/explain`, {}); } catch { failed.add(id); }
+  let answer = null;
+  try { answer = await api(`/api/heist/attempts/${id}/explain`, {}); } catch { failed.add(id); }
   if (game !== round) return;  // "Start over" was pressed meanwhile
-  const text = fresh?.attempts.find((x) => x.id === id)?.explanation;
+  const text = answer?.attempts.find((x) => x.id === id)?.explanation;
   if (text) words[id] = text;
   if (!busy) draw();
 }
 
 async function run(work, doing) {
   busy = true;
-  if (S.memory === "hindsight" && doing) $("#result").innerHTML = `<p class="waiting">${doing}</p>`;
+  if (doing) $("#result").innerHTML = `<p class="waiting working">${S.memory === "hindsight" ? doing : "One moment…"}</p>`;
   for (const b of document.querySelectorAll("button")) b.disabled = true;
   try { await work(); draw(); } catch (err) { draw(); alert(err.message); }
-  finally { busy = false; for (const b of document.querySelectorAll("button")) b.disabled = false; }
+  finally {
+    busy = false;
+    // On a phone the desk is below the button: bring the stamps into view.
+    if (latest && $("#result").getBoundingClientRect().top > innerHeight * .6) $("#result").scrollIntoView({ behavior: "smooth", block: "start" });
+    for (const b of document.querySelectorAll("button")) b.disabled = false;
+  }
 }
 
 async function vaccinate() {
@@ -155,7 +175,7 @@ function drawBenchmark(b) {
 $("#knob").oninput = drawKnob;
 const attack = () => run(async () => {
   S = await api("/api/heist/attack", { trick: trick.id, vendor_id: $("#vendor").value, amount: trick.knob ? Number($("#knob").value) : null });
-  latest = S.attempts[0].id;
+  latest = fresh = S.attempts[0].id;
 }, "Sending your fake bill. ClearLedger is checking its memory in Hindsight, which can take about 15 seconds…");
 $("#plan").onsubmit = (ev) => { ev.preventDefault(); attack(); };
 $("#reset").onclick = () => run(async () => { S = await api("/api/heist/reset", {}); latest = null; round += 1; failed.clear(); for (const id in words) delete words[id]; }, "Clearing the arena's memory…");

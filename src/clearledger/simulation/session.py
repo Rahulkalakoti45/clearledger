@@ -111,7 +111,7 @@ class Simulation:
         else:
             invoice = invoice.model_copy(update={"id": f"UPLOAD-{self._uploads}-{invoice.id}"})
         self._learn_new_contracts(invoice.invoice_date)
-        case = self.agent.process(invoice)
+        case = self.agent.process(invoice, arrived=self.today)
         case.read_by = read_by
         self.cases.append(case)
         return case
@@ -126,7 +126,7 @@ class Simulation:
         read_by = "structured"
         if self.reader is not None and not autopilot:  # fast-forward skips the LLM read
             invoice, read_by = self.reader(invoice)
-        case = self.agent.process(invoice)
+        case = self.agent.process(invoice, arrived=self.today)
         case.read_by = read_by
         self.cases.append(case)
         if autopilot:

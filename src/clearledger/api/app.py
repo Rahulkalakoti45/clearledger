@@ -28,7 +28,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(
         title="ClearLedger", version="0.1.0", docs_url=None, redoc_url=None, openapi_url=None
     )
-    app.add_middleware(SecurityMiddleware, access_code=settings.access_code)
+    app.add_middleware(
+        SecurityMiddleware,
+        access_code=settings.access_code,
+        local_only=settings.own_data and settings.users_file is None,
+    )
     app.exception_handler(RequestValidationError)(invalid_request)
     app.state.auth = auth.Auth(settings.users_file)
     app.state.bench = BenchHost(settings)

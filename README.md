@@ -188,7 +188,9 @@ Details: [docs/architecture.md](docs/architecture.md) · How Hindsight is used:
 | Variance above anything ever approved | Escalate as `OUTSIDE_LEARNED_RANGE` |
 | Approved variances keep rising | Escalate as `DRIFT` (price creep) |
 | More than ₹25,000 at risk | Escalate as `ABOVE_LIMIT` |
+| Bill dated before a new contract, but received after it | Escalate as `BACKDATED`, with no suggestion |
 | Duplicate invoice number | Always `BLOCK` (hard rule, no memory needed) |
+| The same number disguised (`#INV-7`, look-alike dashes or letters) | Still a duplicate |
 | Clerk overrides a decision | Same `document_id`, so the memory is replaced, not duplicated |
 | Hindsight unreachable | Escalate as `MEMORY_DOWN`; AP keeps working |
 | LLM returns bad JSON or wrong totals | Retry with the error fed back, then parser, then manual entry |
@@ -246,7 +248,7 @@ data model is ready for them); the demo workbench is single-tenant.
 
 ```bash
 pip install -e ".[dev]"
-make test                      # 240 tests, offline (7 need Tesseract)
+make test                      # 259 tests, offline (7 need Tesseract)
 make eval                      # 90-day replay with the offline memory double
 ```
 
@@ -323,6 +325,8 @@ Tesseract is in the Docker image. To read photos when running without Docker:
   (`requirements.lock`, refreshed with `make lock`). GitHub looks for known vulnerabilities in
   them on every change and every week (`make audit`).
 - Docker Compose opens its ports to this computer only.
+- A site that takes company data without sign-in answers only as `localhost`, so another website
+  cannot reach it through the browser (DNS rebinding).
 - In the demo without sign-in, clerk names are typed, not verified. See below for real use.
 
 Each finding from the security reviews is a test in `tests/test_security.py`. To report a

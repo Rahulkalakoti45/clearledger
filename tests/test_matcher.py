@@ -64,3 +64,31 @@ def test_generated_world_produces_exactly_the_labelled_exceptions(world):
         found |= {f"{invoice.id}:{e.type.value}" for e in match_invoice(invoice, books)}
         books.record_invoice(invoice)
     assert found == set(world.truth)
+
+
+DISGUISES = {
+    "retyped": "inv 7",
+    "dashes": "INV--7",
+    "hash": "#INV-7",
+    "dot": "INV-7.",
+    "colon": "INV:7",
+    "other-dash": "INV\u20117",
+    "invisible": "INV\u200b-7",
+    "wide": "\uff29NV-7",
+    "cyrillic": "\u0406NV-7",
+}
+
+
+@pytest.mark.parametrize("again", DISGUISES.values(), ids=DISGUISES)
+def test_a_disguised_number_is_still_a_duplicate(again):
+    books = make_books()
+    books.record_invoice(make_invoice(number="INV-7", id_="first"))
+    [exc] = match_invoice(make_invoice(number=again, id_="second"), books)
+    assert exc.type is ExceptionType.DUPLICATE
+
+
+@pytest.mark.parametrize("other", ["INV-8", "INV-70", "INV-7/2", "CN-7"])
+def test_a_different_number_is_not_a_duplicate(other):
+    books = make_books()
+    books.record_invoice(make_invoice(number="INV-7", qty=5, id_="first"))
+    assert match_invoice(make_invoice(number=other, qty=5, id_="second"), books) == []

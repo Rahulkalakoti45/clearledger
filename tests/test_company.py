@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import io
+import time
 import zipfile
 from datetime import date, timedelta
 
@@ -60,7 +61,8 @@ def files(**named: str | bytes) -> dict:
 @pytest.fixture
 def own() -> TestClient:
     """A site only its owner can open."""
-    return TestClient(create_app(offline(own_data=True)), raise_server_exceptions=False)
+    app = create_app(offline(own_data=True))
+    return TestClient(app, base_url="http://localhost:8000", raise_server_exceptions=False)
 
 
 @pytest.fixture
@@ -281,6 +283,22 @@ def test_a_bill_without_an_order_number_can_be_typed_in(loaded):
     assert "po_number" in answer["doubts"]
 
 
+def test_an_earlier_date_does_not_bring_the_old_contract_back(own):
+    later = CONTRACTS + "Acme Boxes,10-12-2026,Carton box,40,yes\n"
+    own.post("/api/company", json=files(v=VENDORS, o=ORDERS, c=later))
+    for n in range(4):
+        case = send(own, number=f"F{n}", freight=20, qty=5, on=f"2026-12-0{2 + n}")
+        answer = {"exception_type": "FREIGHT_CHARGE", "resolution": "APPROVE", "note": "agreed"}
+        own.post(f"/api/cases/{case['invoice_id']}/resolve", json=answer)
+    honest = send(own, number="G1", freight=20, qty=5, on="2026-12-06")
+    assert honest["status"] == "AUTO_RESOLVED"  # nothing newer is known yet
+    send(own, number="G2", freight=20, qty=5, on="2026-12-15")
+    backdated = send(own, number="G3", freight=20, qty=5, on="2026-12-07")
+    assert backdated["status"] == "NEEDS_REVIEW" and "BACKDATED" in backdated["flags"]
+    decision = backdated["exception_cases"][0]["decision"]
+    assert "10-12-2026" in decision["reasons"][-1] and decision["recommended"] is None
+
+
 # ---- who may, and hostile files -------------------------------------------------------------
 def test_the_shared_demo_refuses_company_data(client):
     answer = client.post("/api/company", json=files(v=VENDORS, o=ORDERS))
@@ -342,3 +360,17 @@ def test_formulas_and_hidden_sheets_do_not_slip_through():
     assert [t.name for t in sheets] == ["Vendors", "Orders"]
     with pytest.raises(CompanyDataError, match="row 2: Quantity is empty"):
         read_company(sheets)
+
+
+@pytest.mark.parametrize("host", ["evil.example", "localhost.evil.example", "", "[::1"])
+def test_another_website_cannot_reach_a_private_desk(own, host):
+    """DNS rebinding: evil.example made to point at this computer."""
+    assert own.get("/api/state", headers={"host": host}).status_code == 403
+    assert own.get("/api/state", headers={"host": "127.0.0.1:8000"}).status_code == 200
+
+
+def test_a_very_long_order_loads_quickly(own):
+    rows = "".join(f"P1,Acme Boxes,01-12-2026,Item {n},4819,1,1,18,1\n" for n in range(19_000))
+    began = time.monotonic()
+    company(orders=ORDERS.split("\n")[0] + "\n" + rows)
+    assert time.monotonic() - began < 5

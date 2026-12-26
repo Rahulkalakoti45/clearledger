@@ -98,18 +98,19 @@
       <p class="eyebrow">Real document in · decision out</p>
       <h2 id="up-title">Drop an invoice</h2>
       <label class="drop" id="drop">
-        <input type="file" id="file" accept=".pdf,.txt,application/pdf,text/plain" hidden />
+        <input type="file" id="file" accept=".pdf,.txt,image/jpeg,image/png,image/webp,application/pdf,text/plain" hidden />
         <svg viewBox="0 0 24 24" width="34" height="34"><path d="M12 16V4M7 9l5-5 5 5M4 15v5h16v-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <b>Drop a PDF or text invoice here</b><span class="muted">or click to choose · max 5 MB</span>
+        <b>Drop an invoice here: PDF, scan or photo</b><span class="muted">or click to choose, or take a picture on your phone</span>
       </label>
       <ol class="pipeline" id="pipeline">
-        <li data-s="read"><i></i><b>Read</b><span>LLM extraction, arithmetic checked</span></li>
+        <li data-s="read"><i></i><b>Read</b><span>PDF, scan or photo</span></li>
         <li data-s="match"><i></i><b>Match</b><span>PO, goods receipt, contract, GST</span></li>
         <li data-s="recall"><i></i><b>Recall</b><span>Hindsight: past decisions as of that day</span></li>
         <li data-s="decide"><i></i><b>Decide</b><span>Guardrails, then resolve or escalate</span></li>
       </ol>
       <p class="up-error hidden" id="up-error"></p>
-      <div class="samples">
+      <div id="reading" hidden></div>
+      <div class="samples" id="samples-box">
         <div class="samples-head"><b>No invoice handy?</b><span class="muted">Download one from the mailroom, edit it if you like (raise a rate, add freight), and drop it back.</span></div>
         <ul id="samples"></ul>
       </div>
@@ -142,6 +143,7 @@
   <script src="/static/helix.js"></script>
   <script src="/static/workbench/cases.js"></script>
   <script src="/static/workbench/upload.js"></script>
+  <script src="/static/workbench/scan.js"></script>
   <script src="/static/workbench/dossier.js"></script>
   <script src="/static/workbench/story.js"></script>
   <script src="/static/workbench/main.js"></script>

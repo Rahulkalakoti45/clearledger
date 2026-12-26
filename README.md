@@ -164,7 +164,8 @@ Details: [docs/architecture.md](docs/architecture.md) · How Hindsight is used:
 | LLM "balances" a broken total by inventing freight | Rejected: freight must be named on the page; ids must appear verbatim |
 | Groq rate limit (free tier) | Waits as told by `Retry-After`, then retries |
 | Uploaded invoice for an unknown PO or vendor | Rejected to manual entry with the reason; nothing is guessed |
-| Scanned image PDF with no text layer | Rejected to manual entry (OCR is out of scope) |
+| Photo or scanned PDF | Read on the server, then a person confirms the form before the agent decides |
+| Photo that is hard to read | Doubtful fields are highlighted; amounts must add up |
 | Same document uploaded twice | Second copy `BLOCK`ed as a duplicate; nobody can approve it |
 | Goods on an order billed again under a new number | Escalate: already billed |
 | Vendor bills another vendor's purchase order | Rejected to manual entry |
@@ -206,14 +207,14 @@ hundred rupees of AI and memory costs.
    the precedents used; stale precedents are shown, not hidden.
 
 **Honest limits today.** The data is synthetic (realistic Indian GST invoices, 8 vendors);
-scanned images need an OCR step before reading; ERP connectors are not built yet (the
+photos are read best in our own invoice layout; ERP connectors are not built yet (the
 data model is ready for them); the demo workbench is single-tenant.
 
 ## Run it
 
 ```bash
 pip install -e ".[dev]"
-make test                      # 122 tests, offline
+make test                      # 143 tests, offline (7 need Tesseract)
 make eval                      # 90-day replay with the offline memory double
 ```
 
@@ -256,6 +257,23 @@ src/clearledger/
 web/            landing page, workbench/ and heist page, common.js (no build step)
 tests/          unit, behaviour, contract, security and end-to-end tests
 ```
+
+## Photos and scans
+
+Upload a phone photo (JPEG, PNG, WebP) or a scanned PDF. The server straightens it, removes
+shadows and reads it with [Tesseract](https://github.com/tesseract-ocr/tesseract), with no API
+key. A person then checks a form beside the picture. Nothing read from a picture is ever decided
+on directly.
+
+A field counts as doubtful if it was read with low confidence, does not match our books, or does
+not add up. A GSTIN that is almost right is always flagged, never corrected silently: a fake
+would look the same. In a test of 140 generated photos (tilted, shadowed, grainy, blurred), no
+wrong field went unflagged. **Limits:** those photos are generated from our own invoice layout.
+Other layouts mostly give an empty form to fill in, unless `GROQ_API_KEY` is set. Handwriting is
+not supported.
+
+Tesseract is in the Docker image. To read photos when running without Docker:
+`brew install tesseract` or `apt install tesseract-ocr`.
 
 ## Security
 

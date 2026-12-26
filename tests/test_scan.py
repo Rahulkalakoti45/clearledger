@@ -314,3 +314,27 @@ def test_hostile_text_is_read_quickly(text):
     began = time.monotonic()
     read_form(scan_of(text), make_books())
     assert time.monotonic() - began < 3
+
+
+def test_a_see_through_background_is_paper():
+    page = Image.new("RGBA", (40, 20), (0, 0, 0, 0))
+    page.putpixel((5, 5), (0, 0, 0, 255))
+    for picture in (page, page.convert("LA"), page.quantize(4)):
+        out = io.BytesIO()
+        picture.save(out, "PNG")
+        opened = ocr._open(out.getvalue())
+        assert (opened.getpixel((0, 0)), opened.getpixel((5, 5))) == (255, 0)
+
+
+@needs_tesseract
+def test_white_print_on_a_coloured_bar_is_read():
+    page = Image.new("RGBA", (1100, 300), (0, 0, 0, 0))  # and see-through as well
+    draw = ImageDraw.Draw(page)
+    font = ImageFont.load_default(20)
+    draw.text((40, 40), "Taxable value     4,335.00", fill="black", font=font)
+    draw.rectangle((20, 100, 1080, 134), fill=(31, 95, 139))
+    draw.text((40, 105), "Grand total     4,719.00", fill="white", font=font)
+    out = io.BytesIO()
+    page.save(out, "PNG")
+    text = ocr.read_image(out.getvalue()).text
+    assert "4,335.00" in text and "4,719.00" in text

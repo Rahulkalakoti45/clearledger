@@ -24,6 +24,7 @@
 | `memory/hindsight_store.py` | Bank setup, retain, recall, reflect, reset |
 | `agent/precedents.py` | Dedupe recalled facts into precedents; weight by recency and similarity; mark stale ones |
 | `agent/policy.py` | When the agent may act alone; flags that explain why not |
+| `agent/compare.py` | The same problem judged without memory, and by copying the past |
 | `agent/service.py` | `ApAgent`: process an invoice, resolve (learn), learn contracts, ask |
 | `agent/immunity.py`, `agent/fraud.py` | Warning signs, antibodies, and healing the memory after a reported fraud |
 | `llm/extract.py` | Chooses the reader: `groq.py` (LLM, retries, checks) or `parser.py` (known layout); `draft.py` is the validated result |

@@ -97,3 +97,6 @@ Plain retrieval would copy the past. ClearLedger's precedent analysis (in
 
 The eval's "naive memory" agent turns these off. It reaches the same automation rate and
 makes 12 wrong approvals. That gap is the value of learning over plain recall.
+
+The workbench shows the same gap on every single problem: memory off, memory on, and, when it
+differs, an agent that copies the past (`src/clearledger/agent/compare.py`).

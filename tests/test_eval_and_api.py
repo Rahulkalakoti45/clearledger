@@ -73,3 +73,17 @@ def test_site_icons_are_served(client):
         assert res.status_code == 200, path
         assert res.headers["content-type"].startswith(kind), path
     assert 'rel="apple-touch-icon"' in client.get("/").text
+
+
+def test_every_bill_shows_what_other_ais_would_do(client):
+    for _ in range(2):
+        client.post("/api/step", json={"count": 28, "autopilot": True})
+    learned = 0
+    for case in client.get("/api/state").json()["cases"]:
+        for exc in client.get(f"/api/cases/{case['invoice_id']}").json()["exception_cases"]:
+            if exc["type"] == "DUPLICATE":  # a fixed rule: memory plays no part
+                assert exc["compare"] is None
+                continue
+            assert exc["compare"]["off"] == {"outcome": "ESCALATED", "recommended": None}
+            learned += exc["decision"]["outcome"] == "AUTO_RESOLVED"
+    assert learned > 0

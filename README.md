@@ -96,6 +96,14 @@ scripted except the captions: each stop is found by fast-forwarding the real sim
 The story runs on the offline memory so 90 days fit in a minute (it is labelled "fast
 replay"); **Try it yourself** switches back to live Hindsight.
 
+### Memory off, memory on
+
+Every problem in the workbench shows what would happen to **that bill** with memory off
+(a person is asked every time) and on. When it matters, a third line shows an AI that only
+copies the past, which would have paid. All three answers come from the rules the replay
+uses, applied to what was recalled when the bill came in
+([compare.py](src/clearledger/agent/compare.py)); nothing is written for show.
+
 ### Try it with a real document
 
 Click **Upload invoice** in the workbench and drop a PDF. It is read (Groq, or the parser),
@@ -215,7 +223,7 @@ data model is ready for them); the demo workbench is single-tenant.
 
 ```bash
 pip install -e ".[dev]"
-make test                      # 198 tests, offline (7 need Tesseract)
+make test                      # 201 tests, offline (7 need Tesseract)
 make eval                      # 90-day replay with the offline memory double
 ```
 

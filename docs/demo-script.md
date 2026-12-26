@@ -16,7 +16,7 @@ senior clerk knows how each vendor's quirks are handled. When she is on leave, A
 
 ## 0:20 Day 1: the agent knows nothing (40 s), in the workbench `/app`
 Press **Next invoice** a few times. Show a Deccan Cold Chain GSTIN mismatch:
-"Needs you · nothing like this in memory yet". Approve it and type the reason: "Mumbai
+"Memory off" and "Memory on" both ask a person, because memory is empty. Approve it and type the reason: "Mumbai
 branch GSTIN, IGST is correct". "That reason just went into Hindsight as an experience,
 stamped with today's date."
 
@@ -24,13 +24,16 @@ stamped with today's date."
 **Fast-forward** twice. KPI "resolved by agent (last 40)" climbs from 0% to 60-70%. Open a
 Godavari invoice: "Resolved by the agent: APPROVE", with six precedents, who decided each
 one and their weights. "It cites its evidence. It does not guess."
+Point at the two lines under the question: **memory off** asks a person every time, **memory
+on** handles it alone. "Same bill, same rules. The only difference is Hindsight."
 Point at the consolidated observations, then ask the memory: "What should a new clerk
 know about this vendor?"
 
 ## 1:40 The moment that matters: a contract change (40 s)
 Fast-forward to early November. Open the Venkateswara freight exception. Fourteen past
 approvals are struck through: "decided under contract v1; v2 is now in force". The agent
-escalates. "A plain memory would have paid ₹4,085 of freight we no longer owe. That is
+escalates. The red line shows it on the same bill: "Copies the past: pays the ₹4,085 without
+asking." "A plain memory would have paid ₹4,085 of freight we no longer owe. That is
 the difference between remembering and learning."
 Click the vendor name to open its **dossier**: fourteen faded green squares (approvals
 under v1), then red ones (disputes under v2). "This page is built live from Hindsight. The

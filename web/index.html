@@ -23,23 +23,32 @@
     </div>
     <span class="chip" id="chip-status" title="">…</span>
     <span class="chip" id="chip-band" hidden></span>
+    <span class="chip" id="who" hidden><span></span><button type="button">Sign out</button></span>
     <div class="actions">
       <button id="btn-next" class="primary"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M5 3l6 5-6 5z" fill="currentColor"/></svg>Next invoice</button>
-      <button id="btn-ff" class="icon" title="Skip ahead 2 weeks (a senior clerk answers anything the agent asks)" aria-label="Skip ahead 2 weeks"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 3l6 5-6 5zM8 3l6 5-6 5z" fill="currentColor"/></svg></button>
-      <button id="btn-story" class="story-btn"><svg viewBox="0 0 16 16" width="13" height="13"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.5 5.3l4 2.7-4 2.7z" fill="currentColor"/></svg>60-second story</button>
+      <button id="btn-ff" class="icon demo-only" title="Skip ahead 2 weeks (a senior clerk answers anything the agent asks)" aria-label="Skip ahead 2 weeks"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 3l6 5-6 5zM8 3l6 5-6 5z" fill="currentColor"/></svg></button>
+      <a class="rob-link" href="/heist">Rob the agent</a>
       <button id="btn-upload" class="upload-btn"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M8 11V2M4.5 5.5L8 2l3.5 3.5M2.5 10.5v3h11v-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Upload invoice</button>
-      <select id="sel-memory" title="Memory backend for a fresh run">
-        <option value="hindsight">Hindsight</option>
-        <option value="local">Local (offline)</option>
-        <option value="none">No memory</option>
-      </select>
-      <button id="btn-reset" class="ghost icon" title="Start over (wipes memory)" aria-label="Start over"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M3 8a5 5 0 1 0 1.5-3.6M3 2.5v2.5h2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <details class="menu admin-only" id="menu">
+        <summary aria-label="More options">More</summary>
+        <div class="menu-items">
+          <button id="btn-story" class="story-btn demo-only"><svg viewBox="0 0 16 16" width="13" height="13"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.5 5.3l4 2.7-4 2.7z" fill="currentColor"/></svg>60-second story</button>
+          <hr class="demo-only" />
+          <label for="sel-memory" class="admin-only">Memory for a fresh start</label>
+          <select id="sel-memory" class="admin-only">
+            <option value="hindsight">Hindsight</option>
+            <option value="local">Local (offline)</option>
+            <option value="none">No memory</option>
+          </select>
+          <button id="btn-reset" class="admin-only">Start over</button>
+        </div>
+      </details>
     </div>
   </header>
 
   <section class="kpis">
     <div class="kpi"><span id="k-processed">0</span><label>invoices processed</label></div>
-    <div class="kpi good"><span id="k-recent">0%</span><label>exceptions the agent handles now</label></div>
+    <div class="kpi good"><span id="k-recent">0%</span><label>problems the agent solves alone now</label></div>
     <div class="kpi warn"><span id="k-review">0</span><label>waiting for you</label></div>
   </section>
   <div id="progress" class="progress hidden"><div></div></div>
@@ -56,15 +65,15 @@
     </section>
 
     <section class="panel case" id="case">
-      <div class="empty">
+      <div class="empty unknown">
         <canvas id="empty-helix" aria-hidden="true"></canvas>
         <div class="empty-copy">
           <p class="eyebrow">Day 1 · memory is empty</p>
           <h2>Watch the agent <span class="grad">learn.</span></h2>
           <p>It starts knowing nothing. Every decision you make teaches it.</p>
           <div class="empty-cta">
-            <button class="primary" onclick="startStory()">▶ Watch the 60-second story</button>
-            <button onclick="document.querySelector('#btn-next').click()">Process the first invoice</button>
+            <button class="primary demo-only" id="empty-story">▶ Watch the 60-second story</button>
+            <button id="empty-next">Process the first invoice</button>
           </div>
         </div>
       </div>
@@ -90,18 +99,19 @@
       <p class="eyebrow">Real document in · decision out</p>
       <h2 id="up-title">Drop an invoice</h2>
       <label class="drop" id="drop">
-        <input type="file" id="file" accept=".pdf,.txt,application/pdf,text/plain" hidden />
+        <input type="file" id="file" accept=".pdf,.txt,image/jpeg,image/png,image/webp,application/pdf,text/plain" hidden />
         <svg viewBox="0 0 24 24" width="34" height="34"><path d="M12 16V4M7 9l5-5 5 5M4 15v5h16v-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <b>Drop a PDF or text invoice here</b><span class="muted">or click to choose · max 5 MB</span>
+        <b>Drop an invoice here: PDF, scan or photo</b><span class="muted">or click to choose, or take a picture on your phone</span>
       </label>
       <ol class="pipeline" id="pipeline">
-        <li data-s="read"><i></i><b>Read</b><span>LLM extraction, arithmetic checked</span></li>
+        <li data-s="read"><i></i><b>Read</b><span>PDF, scan or photo</span></li>
         <li data-s="match"><i></i><b>Match</b><span>PO, goods receipt, contract, GST</span></li>
         <li data-s="recall"><i></i><b>Recall</b><span>Hindsight: past decisions as of that day</span></li>
         <li data-s="decide"><i></i><b>Decide</b><span>Guardrails, then resolve or escalate</span></li>
       </ol>
       <p class="up-error hidden" id="up-error"></p>
-      <div class="samples">
+      <div id="reading" hidden></div>
+      <div class="samples" id="samples-box">
         <div class="samples-head"><b>No invoice handy?</b><span class="muted">Download one from the mailroom, edit it if you like (raise a rate, add freight), and drop it back.</span></div>
         <ul id="samples"></ul>
       </div>
@@ -130,7 +140,14 @@
       <div class="end-btns"><button class="primary" id="end-try">Try it yourself</button><button id="end-replay">Replay story</button></div>
     </div>
   </div>
+  <script src="/static/common.js"></script>
+  <script src="/static/session.js"></script>
   <script src="/static/helix.js"></script>
-  <script src="/static/app.js"></script>
+  <script src="/static/workbench/cases.js"></script>
+  <script src="/static/workbench/upload.js"></script>
+  <script src="/static/workbench/scan.js"></script>
+  <script src="/static/workbench/dossier.js"></script>
+  <script src="/static/workbench/story.js"></script>
+  <script src="/static/workbench/main.js"></script>
 </body>
 </html>

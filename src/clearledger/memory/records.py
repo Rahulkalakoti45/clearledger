@@ -8,9 +8,13 @@ agent can reason over precedents with exact numbers instead of re-parsing text.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, time
 
 from clearledger.domain.models import Contract, ExceptionType, Resolution, Vendor
+
+
+def end_of_day(day: date) -> datetime:
+    return datetime.combine(day, time(23, 59))
 
 
 def vendor_tag(vendor_id: str) -> str:

@@ -5,7 +5,8 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from clearledger.eval.replay import MODES, run_mode
+from clearledger.agent.modes import MODES
+from clearledger.eval.replay import run_mode
 from clearledger.memory.local_store import LocalMemory
 
 

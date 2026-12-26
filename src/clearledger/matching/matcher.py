@@ -6,11 +6,14 @@ Memory and judgement only come in when deciding *what to do* about it.
 
 from __future__ import annotations
 
+from collections import defaultdict
+
 from clearledger.domain.books import HSN_GST_RATES, Books
-from clearledger.domain.models import ApException, ExceptionType, Invoice
+from clearledger.domain.models import ApException, ExceptionType, Invoice, LineItem
 
 PRICE_TOLERANCE_PCT = 0.05  # below this a price difference is noise
 TAX_TOLERANCE_RS = 1.0
+FREIGHT_GST_PCT = 18.0
 
 
 def match_invoice(invoice: Invoice, books: Books) -> list[ApException]:
@@ -19,7 +22,7 @@ def match_invoice(invoice: Invoice, books: Books) -> list[ApException]:
     if duplicate:
         # Nothing else matters for a duplicate: it must never be paid twice.
         return [duplicate]
-    checks = (_check_price, _check_quantity, _check_freight, _check_tax_rate, _check_gstin)
+    checks = (_check_price, _check_quantity, _check_freight, _check_tax, _check_gstin)
     return [exc for check in checks if (exc := check(invoice, books)) is not None]
 
 
@@ -72,20 +75,25 @@ def _check_price(invoice: Invoice, books: Books) -> ApException | None:
 
 
 def _check_quantity(invoice: Invoice, books: Books) -> ApException | None:
-    excess_value, billed_value, short_skus = 0.0, 0.0, []
+    excess_value, billed_value, problems = 0.0, 0.0, []
+    billed_here: dict[str, float] = defaultdict(float)  # one SKU may span several lines
     for line in invoice.lines:
         received = books.received_qty(invoice.po_number, line.sku, invoice.invoice_date)
+        earlier = books.billed_qty(invoice.po_number, line.sku, excluding=invoice.id)
+        available = max(received - earlier - billed_here[line.sku], 0.0)
+        billed_here[line.sku] += line.qty
         billed_value += line.amount
-        if line.qty > received:
-            excess_value += (line.qty - received) * line.unit_price
-            short_skus.append(f"{line.sku} billed {line.qty:g}, received {received:g}")
-    if not short_skus:
+        if line.qty > available:
+            excess_value += (line.qty - available) * line.unit_price
+            already = f", {earlier:g} already billed" if earlier else ""
+            problems.append(f"{line.sku} billed {line.qty:g}, received {received:g}{already}")
+    if not problems:
         return None
     return _exception(
         invoice,
         ExceptionType.QTY_MISMATCH,
-        "Billed more than received: " + "; ".join(short_skus),
-        variance_pct=round(excess_value / billed_value * 100, 2),
+        "Billed more than received: " + "; ".join(problems),
+        variance_pct=round(excess_value / billed_value * 100, 2) if billed_value else 0.0,
         amount_at_risk=round(excess_value, 2),
     )
 
@@ -110,22 +118,51 @@ def _check_freight(invoice: Invoice, books: Books) -> ApException | None:
     )
 
 
+def _check_tax(invoice: Invoice, books: Books) -> ApException | None:
+    return _check_tax_rate(invoice, books) or _check_tax_amount(invoice)
+
+
+def _expected_rate(line: LineItem, invoice: Invoice, books: Books) -> float:
+    """The rate for what was ordered. The invoice's own HSN is used only if the PO has none."""
+    po = books.purchase_orders.get(invoice.po_number)
+    ordered = next((p for p in (po.lines if po else []) if p.sku == line.sku), line)
+    return HSN_GST_RATES.get(ordered.hsn, ordered.gst_rate)
+
+
 def _check_tax_rate(invoice: Invoice, books: Books) -> ApException | None:
-    wrong = [li for li in invoice.lines if HSN_GST_RATES.get(li.hsn, li.gst_rate) != li.gst_rate]
+    expected = {i: _expected_rate(li, invoice, books) for i, li in enumerate(invoice.lines)}
+    wrong = [i for i, li in enumerate(invoice.lines) if li.gst_rate != expected[i]]
     if not wrong:
         return None
-    expected_tax = sum(line.amount * HSN_GST_RATES[line.hsn] / 100 for line in wrong)
-    billed_tax = sum(line.amount * line.gst_rate / 100 for line in wrong)
+    expected_tax = sum(invoice.lines[i].amount * expected[i] / 100 for i in wrong)
+    billed_tax = sum(invoice.lines[i].amount * invoice.lines[i].gst_rate / 100 for i in wrong)
     if abs(expected_tax - billed_tax) < TAX_TOLERANCE_RS:
         return None
-    line = wrong[0]
+    line = invoice.lines[wrong[0]]
     return _exception(
         invoice,
         ExceptionType.TAX_RATE_MISMATCH,
-        f"GST {line.gst_rate:g}% billed on HSN {line.hsn}; expected {HSN_GST_RATES[line.hsn]:g}%",
+        f"GST {line.gst_rate:g}% billed on HSN {line.hsn}; expected {expected[wrong[0]]:g}%",
         variance_pct=round(abs(expected_tax - billed_tax) / invoice.subtotal * 100, 2),
         amount_at_risk=round(abs(expected_tax - billed_tax), 2),
         details={"hsn": line.hsn},
+    )
+
+
+def _check_tax_amount(invoice: Invoice) -> ApException | None:
+    """The rates may be right while the CGST/SGST/IGST amounts are not."""
+    due = sum(line.amount * line.gst_rate / 100 for line in invoice.lines)
+    # Some vendors also charge GST on freight.
+    most = due + invoice.freight * FREIGHT_GST_PCT / 100
+    if due - TAX_TOLERANCE_RS <= invoice.tax <= most + TAX_TOLERANCE_RS:
+        return None
+    off = abs(invoice.tax - due)
+    return _exception(
+        invoice,
+        ExceptionType.TAX_RATE_MISMATCH,
+        f"GST of Rs {invoice.tax:,.2f} billed; the lines come to Rs {due:,.2f}",
+        variance_pct=round(off / invoice.subtotal * 100, 2) if invoice.subtotal else 0.0,
+        amount_at_risk=round(off, 2),
     )
 
 

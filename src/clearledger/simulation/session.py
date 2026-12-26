@@ -6,15 +6,21 @@ Used by both the eval (headless, the ground truth plays the clerk) and the web d
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 
+from clearledger.agent.case import CaseFile
 from clearledger.agent.policy import Outcome, PolicyConfig
 from clearledger.agent.precedents import AnalysisConfig
-from clearledger.agent.service import ApAgent, CaseFile
-from clearledger.data.generator import World
-from clearledger.domain.models import Invoice, Resolution
+from clearledger.agent.service import ApAgent
+from clearledger.data.world import World
+from clearledger.domain.errors import ForbiddenDecision
+from clearledger.domain.models import ExceptionType, Invoice, Resolution
 from clearledger.memory.base import MemoryStore
+
+log = logging.getLogger(__name__)
 
 
 class IntakeError(ValueError):
@@ -42,6 +48,11 @@ class Simulation:
         self._learned_contracts: set[tuple[str, int]] = set()
         self._consumed: set[str] = set()  # queued invoices that arrived early by upload
         self._uploads = 0
+
+    @property
+    def today(self) -> date:
+        """The latest invoice date seen so far."""
+        return max((c.invoice.invoice_date for c in list(self.cases)), default=self.world.start)
 
     @property
     def done(self) -> bool:
@@ -73,6 +84,15 @@ class Simulation:
             raise IntakeError(
                 f"Purchase order {invoice.po_number} is not in our books; "
                 "the invoice needs a PO before it can be matched."
+            )
+        po = self.books.purchase_orders[invoice.po_number]
+        if po.vendor_id != invoice.vendor_id:
+            raise IntakeError(f"Purchase order {po.po_number} was issued to another vendor.")
+        latest = max(i.invoice_date for i in self.world.invoices) + timedelta(days=31)
+        if not po.issued_on <= invoice.invoice_date <= latest:
+            raise IntakeError(
+                f"Invoice date {invoice.invoice_date} is not plausible for an order issued on "
+                f"{po.issued_on}."
             )
         queued = next(
             (
@@ -133,9 +153,20 @@ class Simulation:
     ) -> CaseFile:
         case = self.case(invoice_id)
         exc_case = case.find(exception_type)
+        if exc_case.exception.type is ExceptionType.DUPLICATE and resolution is Resolution.APPROVE:
+            raise ForbiddenDecision("A duplicate invoice can never be approved.")
+        if exc_case.known_fraud and resolution is Resolution.BLOCK:
+            # Confirming an alarm also removes the planted approvals behind it.
+            self.agent.report_fraud(case, by=clerk, on=case.invoice.invoice_date)
+            return case
         self.agent.resolve(
             case, exc_case, resolution, by=clerk, note=note, on=case.invoice.invoice_date
         )
+        return case
+
+    def report_fraud(self, invoice_id: str, by: str) -> CaseFile:
+        case = self.case(invoice_id)
+        self.agent.report_fraud(case, by=by, on=self.today)
         return case
 
     def case(self, invoice_id: str) -> CaseFile:
@@ -144,9 +175,17 @@ class Simulation:
                 return case
         raise KeyError(invoice_id)
 
-    def _learn_new_contracts(self, today) -> None:
-        for contract in self.world.contracts:
-            key = (contract.vendor_id, contract.version)
-            if contract.effective_from <= today and key not in self._learned_contracts:
-                self.agent.learn_contract(contract)
-                self._learned_contracts.add(key)
+    def _learn_new_contracts(self, today: date) -> None:
+        new = [
+            c
+            for c in self.world.contracts
+            if c.effective_from <= today and (c.vendor_id, c.version) not in self._learned_contracts
+        ]
+        if not new:
+            return
+        try:
+            self.agent.learn_contracts(new)
+        except Exception as err:  # decisions read contracts from the books, so work goes on
+            log.warning("contracts not stored, will retry with the next invoice: %s", err)
+            return
+        self._learned_contracts.update((c.vendor_id, c.version) for c in new)

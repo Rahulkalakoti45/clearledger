@@ -12,6 +12,7 @@ from enum import StrEnum
 from pydantic import BaseModel, Field
 
 BUYER_NAME = "Deccan Fresh Foods Pvt Ltd"
+BUYER_GSTIN = "36AADCD7712K1Z4"
 BUYER_STATE_CODE = "36"  # Telangana
 
 

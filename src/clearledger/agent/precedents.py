@@ -17,6 +17,8 @@ from clearledger.domain.models import ApException, Resolution
 from clearledger.memory.base import MemoryHit
 from clearledger.memory.records import ResolutionRecord
 
+MIN_WEIGHT = 0.05  # precedents lighter than this did not influence the decision
+
 
 @dataclass(frozen=True)
 class AnalysisConfig:
@@ -46,6 +48,11 @@ class PrecedentAnalysis:
     @property
     def valid(self) -> list[Precedent]:
         return [p for p in self.precedents if not p.stale]
+
+    @property
+    def counted(self) -> list[Precedent]:
+        """The precedents that really influenced the decision."""
+        return [p for p in self.valid if p.weight > MIN_WEIGHT]
 
     @property
     def total_weight(self) -> float:

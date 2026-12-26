@@ -46,6 +46,25 @@ CLEARLEDGER_BANK=clearledger-eval clearledger eval --memory hindsight --modes cl
   --out eval/results/hindsight
 ```
 
+## Rob the Agent
+
+Open **`/heist`** and try to steal from the agent. Attacking our own agent turned up two real
+holes in its memory: stolen logins can teach it bad habits, and a made-up GSTIN passes at a
+vendor with several branches. Each kind of trick works once. When the theft is reported, the
+planted approvals are removed from memory and the trick is stored as an **antibody** that
+protects every vendor. Hindsight then explains the theft in its own words (`reflect` over every
+confirmed fraud) and links it to earlier ones. That text is for people: no decision uses it.
+
+| Agent | Round 1 got through | Round 2 got through |
+|---|---|---|
+| Copies the past | 19 of 28 | 18 of 28 |
+| ClearLedger, thefts never reported | 16 of 28 | 16 of 28 |
+| **ClearLedger, thefts reported** | **2 of 28** | **0 of 28** |
+
+No false alarms on the 90 honest days (synthetic data, offline memory). Reproduce with
+`clearledger redteam`. Pitch, demo script and known limits:
+[docs/rob-the-agent.md](docs/rob-the-agent.md).
+
 ## How it works
 
 ```
@@ -145,8 +164,13 @@ Details: [docs/architecture.md](docs/architecture.md) · How Hindsight is used:
 | LLM "balances" a broken total by inventing freight | Rejected: freight must be named on the page; ids must appear verbatim |
 | Groq rate limit (free tier) | Waits as told by `Retry-After`, then retries |
 | Uploaded invoice for an unknown PO or vendor | Rejected to manual entry with the reason; nothing is guessed |
-| Scanned image PDF with no text layer | Rejected to manual entry (OCR is out of scope) |
-| Same document uploaded twice | Second copy `BLOCK`ed as a duplicate |
+| Photo or scanned PDF | Read on the server, then a person confirms the form before the agent decides |
+| PDF in a layout we have not seen, about one of our orders | Opens the same form to complete |
+| Photo that is hard to read | Doubtful fields are highlighted; amounts must add up |
+| Same document uploaded twice | Second copy `BLOCK`ed as a duplicate; nobody can approve it |
+| Goods on an order billed again under a new number | Escalate: already billed |
+| Vendor bills another vendor's purchase order | Rejected to manual entry |
+| GST amounts higher than the lines add up to | Escalate as `TAX_RATE_MISMATCH` |
 
 ## Real-world feasibility
 
@@ -184,14 +208,14 @@ hundred rupees of AI and memory costs.
    the precedents used; stale precedents are shown, not hidden.
 
 **Honest limits today.** The data is synthetic (realistic Indian GST invoices, 8 vendors);
-scanned images need an OCR step before reading; ERP connectors are not built yet (the
+photos are read best in our own invoice layout; ERP connectors are not built yet (the
 data model is ready for them); the demo workbench is single-tenant.
 
 ## Run it
 
 ```bash
 pip install -e ".[dev]"
-make test                      # 60 tests, offline
+make test                      # 182 tests, offline (7 need Tesseract)
 make eval                      # 90-day replay with the offline memory double
 ```
 
@@ -221,18 +245,70 @@ Live deployment (Render + Hindsight Cloud, one blueprint): [docs/deploy.md](docs
 
 ```
 src/clearledger/
-  domain/       models (Invoice, PO, GRN, Contract), time-aware Books
+  domain/       models (Invoice, PO, GRN, Contract), time-aware Books, forbidden decisions
   matching/     deterministic 3-way match + GST checks
-  memory/       MemoryStore port; Hindsight adapter, offline double, null; record format
-  agent/        precedent analysis, guardrail policy, ApAgent service, vendor dossier
+  memory/       MemoryStore port; Hindsight adapter, offline double, layered store, records
+  agent/        service (decide, learn), precedents, policy, case; immunity + fraud
+                (signals, antibodies, healing); modes (the agents compared), dossier
   llm/          Groq invoice extraction with validation, retries, fallback
-  data/         synthetic 90-day world with ground truth; invoice text and PDF rendering
-  simulation/   replays the world through the agent (eval and demo share it)
-  eval/         three-agent replay, metrics, SVG learning curve
-  api/          FastAPI: landing page (/), workbench (/app), JSON API (/api)
-web/            landing page + single-page workbench (no build step)
-tests/          unit, behaviour, contract and end-to-end tests
+  data/         synthetic 90-day world: world (builder), vendors (their habits), documents, PDF
+  simulation/   session (replays the world), heist (attacks the agent)
+  eval/         three-agent replay, red-team benchmark, metrics, learning curve
+  api/          FastAPI: cases, documents, heist and pages routes; workbench state; security
+web/            landing page, workbench/ and heist page, common.js (no build step)
+tests/          unit, behaviour, contract, security and end-to-end tests
 ```
+
+## Photos and scans
+
+Upload a phone photo (JPEG, PNG, WebP) or a scanned PDF. The server straightens it, removes
+shadows and reads it with [Tesseract](https://github.com/tesseract-ocr/tesseract), with no API
+key. A person then checks a form beside the picture. Nothing read from a picture is ever decided
+on directly.
+
+A field counts as doubtful if it was read with low confidence, does not match our books, or does
+not add up. A GSTIN that is almost right is always flagged, never corrected silently: a fake
+would look the same. In a test of 140 generated photos (tilted, shadowed, grainy, blurred), no
+wrong field went unflagged. **Limits:** those photos are generated from our own invoice layout.
+Other layouts mostly give an empty form to fill in, unless `GROQ_API_KEY` is set. Handwriting is
+not supported.
+
+Tesseract is in the Docker image. To read photos when running without Docker:
+`brew install tesseract` or `apt install tesseract-ocr`.
+
+## Security
+
+- `clearledger serve` listens on this computer only. `--host 0.0.0.0` opens it to the network.
+- Set `CLEARLEDGER_ACCESS_CODE` (12 characters or more) to ask every visitor for a code. Without it, anyone who can
+  open the site can use and reset the workbench, which is what a public demo needs.
+- Writes from other websites are refused, bodies are limited to 5 MB, and calls that cost
+  credits share a limit of 40 a minute.
+- Uploaded PDFs and pictures are opened in a separate process with no API keys, limited memory
+  and a deadline, so a hostile file can only stop its own reading.
+- The Docker image installs exact versions (`requirements.lock`, refreshed with `make lock`).
+- In the demo without sign-in, clerk names are typed, not verified. See below for real use.
+
+Each finding from the security reviews is a test in `tests/test_security.py`.
+
+### Personal sign-in
+
+Off by default, so the public demo stays open. To switch it on:
+
+```bash
+clearledger user add priya --name "Priya Sharma"     # asks for a password, does not show it
+clearledger user add ravi --name "Ravi Teja" --admin # may also wipe the memory
+```
+
+Then set `CLEARLEDGER_USERS=users.json` in `.env` and restart. From then on:
+
+- Every data route needs a session, and decisions carry the signed-in person's name, whatever
+  the browser sends. Overridden decisions stay visible with both names.
+- Passwords are stored as salted scrypt hashes. Ten wrong tries block a login for five minutes.
+- Removing someone or changing a password signs them out at once. Sessions last eight hours.
+- "Skip ahead" and the story are off, because they decide in the names of made-up clerks.
+
+**Limits:** no company single sign-on or second factor yet. Sessions and the decision history
+are lost on restart. Replies through Band carry the Band user's name, checked by Band, not here.
 
 ## Data
 

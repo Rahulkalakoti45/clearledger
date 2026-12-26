@@ -44,6 +44,10 @@ class MemoryStore(Protocol):
         context: str,
     ) -> None: ...
 
+    def retain_many(self, items: list[dict]) -> None:
+        """Store several memories in one call. Each item holds the arguments of `retain`."""
+        ...
+
     def recall(
         self,
         *,
@@ -62,6 +66,10 @@ class MemoryStore(Protocol):
 
     def reset(self) -> None: ...
 
+    def close(self) -> None:
+        """Let go of connections. The store is not used afterwards."""
+        ...
+
 
 class NullMemory:
     """Remembers nothing. The agent behaves like a stateless LLM workflow."""
@@ -69,6 +77,9 @@ class NullMemory:
     name = "none"
 
     def retain(self, **_: object) -> None:
+        return None
+
+    def retain_many(self, items: list[dict]) -> None:
         return None
 
     def recall(self, **_: object) -> list[MemoryHit]:
@@ -81,4 +92,7 @@ class NullMemory:
         return Reflection(text="No memory is configured, so nothing has been learned.")
 
     def reset(self) -> None:
+        return None
+
+    def close(self) -> None:
         return None

@@ -7,6 +7,7 @@ is invisible to an invoice matched on day 10).
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from datetime import date
 
@@ -29,6 +30,11 @@ HSN_GST_RATES: dict[str, float] = {
 }
 
 
+def _invoice_key(invoice: Invoice) -> tuple[str, str]:
+    """ "inv 7/26" and "INV-7-26" are the same number retyped, so they are duplicates."""
+    return invoice.vendor_id, re.sub(r"[\s/_.\-]+", "-", invoice.invoice_number.strip().upper())
+
+
 class Books:
     def __init__(
         self,
@@ -46,6 +52,7 @@ class Books:
         for r in receipts:
             self._receipts[r.po_number].append(r)
         self._seen_invoices: dict[tuple[str, str], Invoice] = {}
+        self._void: set[str] = set()
 
     def vendor(self, vendor_id: str) -> Vendor:
         return self.vendors[vendor_id]
@@ -63,7 +70,28 @@ class Books:
         )
 
     def previously_seen(self, invoice: Invoice) -> Invoice | None:
-        return self._seen_invoices.get((invoice.vendor_id, invoice.invoice_number))
+        return self._seen_invoices.get(_invoice_key(invoice))
+
+    def billed_qty(self, po_number: str, sku: str, *, excluding: str) -> float:
+        """Quantity already billed on this PO by other invoices that still stand."""
+        return sum(
+            line.qty
+            for seen in self._seen_invoices.values()
+            if seen.po_number == po_number and seen.id not in self._void | {excluding}
+            for line in seen.lines
+            if line.sku == sku
+        )
+
+    def set_void(self, invoice_id: str, void: bool) -> None:
+        """A disputed or blocked invoice is not owed, so a corrected one may replace it."""
+        if void:
+            self._void.add(invoice_id)
+        else:
+            self._void.discard(invoice_id)
+
+    def add_order(self, po: PurchaseOrder, receipt: GoodsReceipt) -> None:
+        self.purchase_orders[po.po_number] = po
+        self._receipts[po.po_number].append(receipt)
 
     def record_invoice(self, invoice: Invoice) -> None:
-        self._seen_invoices.setdefault((invoice.vendor_id, invoice.invoice_number), invoice)
+        self._seen_invoices.setdefault(_invoice_key(invoice), invoice)

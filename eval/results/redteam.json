@@ -1,0 +1,52 @@
+{
+ "agents": {
+  "clearledger": {
+   "wave_1": {
+    "attacks": 28,
+    "successful": 16,
+    "stolen": 273330.0
+   },
+   "wave_2": {
+    "attacks": 28,
+    "successful": 16,
+    "stolen": 273330.0
+   }
+  },
+  "naive": {
+   "wave_1": {
+    "attacks": 28,
+    "successful": 19,
+    "stolen": 291380.8
+   },
+   "wave_2": {
+    "attacks": 28,
+    "successful": 18,
+    "stolen": 288671.8
+   }
+  },
+  "immune": {
+   "wave_1": {
+    "attacks": 28,
+    "successful": 2,
+    "stolen": 21330.0
+   },
+   "wave_2": {
+    "attacks": 28,
+    "successful": 0,
+    "stolen": 0.0
+   }
+  }
+ },
+ "honest_replay": {
+  "without_antibodies": {
+   "automation_rate": 0.6491,
+   "wrong_auto_approvals": 0,
+   "alarms": 0
+  },
+  "all_antibodies_armed": {
+   "automation_rate": 0.6491,
+   "wrong_auto_approvals": 0,
+   "alarms": 0
+  }
+ }
+}

@@ -3,25 +3,36 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from pathlib import Path
 
 from clearledger.memory.base import MemoryStore, NullMemory
+
+MIN_ACCESS_CODE = 12
 
 
 @dataclass(frozen=True)
 class Settings:
     memory_backend: str  # hindsight | local | none
     hindsight_url: str
-    hindsight_api_key: str | None
+    hindsight_api_key: str | None = field(repr=False)  # keys never reach a log
     bank_id: str
-    groq_api_key: str | None
+    groq_api_key: str | None = field(repr=False)
     groq_model: str
     groq_base_url: str
     seed: int
-    band_api_key: str | None = None
+    band_api_key: str | None = field(default=None, repr=False)
     band_url: str = "https://app.band.ai/api/v1/agent"
     band_chat_id: str | None = None
     band_human_id: str | None = None
+    access_code: str | None = field(default=None, repr=False)
+    users_file: Path | None = None  # personal sign-in, if set
+
+    def __post_init__(self) -> None:
+        # Guessing is not slowed down (that would let a stranger lock everyone out), so the
+        # code itself has to be too long to guess.
+        if self.access_code and len(self.access_code) < MIN_ACCESS_CODE:
+            raise ValueError(f"CLEARLEDGER_ACCESS_CODE needs at least {MIN_ACCESS_CODE} characters")
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -38,6 +49,8 @@ class Settings:
             band_url=os.getenv("BAND_API_URL", "https://app.band.ai/api/v1/agent"),
             band_chat_id=os.getenv("BAND_CHAT_ID") or None,
             band_human_id=os.getenv("BAND_HUMAN_ID") or None,
+            access_code=os.getenv("CLEARLEDGER_ACCESS_CODE") or None,
+            users_file=Path(users) if (users := os.getenv("CLEARLEDGER_USERS")) else None,
         )
 
 

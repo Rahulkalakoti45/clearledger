@@ -25,7 +25,8 @@ from dataclasses import dataclass, field
 
 import httpx
 
-from clearledger.agent.service import CaseFile, ExceptionCase
+from clearledger.agent.case import CaseFile, ExceptionCase
+from clearledger.domain.errors import ForbiddenDecision
 from clearledger.domain.models import Resolution
 
 log = logging.getLogger(__name__)
@@ -209,12 +210,12 @@ class BandBridge:
             "room": ROOM_TITLE if self.chat_id else None,
             "sent": self.sent,
             "learned": self.learned,
-            "open": sorted(t.ref for t in self.tickets.values() if t.open),
+            "open": sorted(t.ref for t in list(self.tickets.values()) if t.open),
         }
 
     def ticket_for(self, invoice_id: str, exception_type: str) -> int | None:
         """The open ticket for this exception, if one was posted."""
-        for t in self.tickets.values():
+        for t in list(self.tickets.values()):
             if t.open and (t.invoice_id, t.exception_type) == (invoice_id, exception_type):
                 return t.ref
         return None
@@ -326,9 +327,14 @@ class BandBridge:
                 clerk,
                 note[:500],
             )
+        except ForbiddenDecision as err:
+            return f"#{ref}: {err}"
         except KeyError:
             ticket.open = False
             return f"#{ref} no longer exists (the workbench was reset)."
+        except Exception:  # e.g. memory is down; the ticket stays open
+            log.exception("could not apply the Band decision on #%s", ref)
+            return f"I could not save the decision on #{ref}. Please send it again."
         ticket.open = False
         self.learned += 1
         done = _DONE[_VERBS[m["verb"].lower()]]
@@ -348,7 +354,7 @@ class BandBridge:
         while not self._stop.wait(self.poll_interval_s):
             try:
                 self.poll_once()
-            except Exception as err:  # noqa: BLE001 - never let the poller die
+            except Exception as err:  # never let the poller die
                 log.warning("Band poll failed: %s", err)
 
 

@@ -6,6 +6,7 @@ shows up here even without a running server.
 
 from __future__ import annotations
 
+import threading
 from datetime import datetime
 from types import SimpleNamespace
 
@@ -13,6 +14,8 @@ from hindsight_client_api.models.recall_response import RecallResponse
 from hindsight_client_api.models.recall_result import RecallResult
 
 from clearledger.memory.hindsight_store import DIRECTIVES, HindsightMemory
+from clearledger.memory.local_store import LocalMemory
+from clearledger.simulation.session import Simulation
 
 
 class FakeClient:
@@ -156,3 +159,62 @@ def test_pinned_client_runs_every_call_on_one_thread():
         assert set(pool.map(lambda _: client.retain(x=1), range(20))) == {"ok"}
     assert client.retain() == "ok"
     assert len(inner.threads) == 1 and threading.get_ident() not in inner.threads
+
+
+def test_retain_many_is_one_request_with_the_same_fields_as_retain():
+    client = FakeClient()
+    memory = HindsightMemory(client, "bank")
+    memory.retain_many([])
+    assert client.calls == []
+    item = {
+        "content": "c",
+        "document_id": "d1",
+        "tags": ["vendor:V01"],
+        "metadata": {"kind": "resolution"},
+        "timestamp": datetime(2026, 10, 1, 23, 59),
+        "context": "ctx",
+    }
+    memory.retain_many([item, item | {"document_id": "d2", "tags": ["antibody"]}])
+    [(name, args, kwargs)] = client.calls
+    assert (name, args) == ("retain_batch", ("bank",))
+    first, second = kwargs["items"]
+    assert first == item | {"observation_scopes": [["vendor:V01"]]}
+    assert second["document_id"] == "d2" and "observation_scopes" not in second
+
+
+def test_all_contracts_are_stored_in_one_request_and_retried_after_an_outage(world):
+    memory = LocalMemory()
+    store, batches, down = memory.retain_many, [], [True]
+
+    def retain_many(items):
+        if down.pop() if down else False:
+            raise ConnectionError("Hindsight is down")
+        batches.append([i["document_id"] for i in items])
+        store(items)
+
+    memory.retain_many = retain_many
+    sim = Simulation(world, memory)
+    assert sim.step(autopilot=True), "an outage must not stop the invoice"
+    assert batches == []
+    sim.step(autopilot=True)
+    sim.step(autopilot=True)
+    assert [len(b) for b in batches] == [8]
+    sim.run()
+    assert batches[1:] == [["contract:V01:v2"]], "a renewed contract is stored when it starts"
+
+
+def test_starting_over_closes_the_old_connection(world):
+    """Each "Start over" used to leave a connection and a thread behind."""
+    from clearledger.memory.hindsight_store import PinnedClient
+    from clearledger.simulation.heist import Arena
+
+    class Client(FakeClient):
+        closed_on = None
+
+        def close(self):
+            Client.closed_on = threading.get_ident()
+
+    memory = HindsightMemory(PinnedClient(Client()), "bank")
+    owner = memory._client._ident
+    Arena(world, live=memory).close()
+    assert Client.closed_on == owner

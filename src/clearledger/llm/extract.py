@@ -20,9 +20,10 @@ import re
 import time
 from collections.abc import Callable
 from datetime import date, datetime
+from typing import Annotated
 
 import httpx
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field
 
 from clearledger.domain.books import Books
 from clearledger.domain.models import Invoice, LineItem
@@ -34,26 +35,30 @@ class ExtractionError(RuntimeError):
     """The invoice could not be read reliably; a human must key it in."""
 
 
+Text = Annotated[str, Field(max_length=200)]
+Amount = Annotated[float, Field(ge=0, le=1e10, allow_inf_nan=False)]  # NaN passes every check
+
+
 class DraftLine(BaseModel):
-    description: str
-    hsn: str
-    qty: float
-    unit_price: float
-    gst_rate: float
+    description: Text
+    hsn: Text
+    qty: Annotated[float, Field(gt=0, le=1e7, allow_inf_nan=False)]
+    unit_price: Amount
+    gst_rate: Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)]
 
 
 class InvoiceDraft(BaseModel):
-    vendor_name: str
-    vendor_gstin: str
-    invoice_number: str
+    vendor_name: Text
+    vendor_gstin: Text
+    invoice_number: Text
     invoice_date: date
-    po_number: str
-    lines: list[DraftLine]
-    freight: float = 0.0
-    cgst: float = 0.0
-    sgst: float = 0.0
-    igst: float = 0.0
-    grand_total: float
+    po_number: Text
+    lines: list[DraftLine] = Field(min_length=1, max_length=500)
+    freight: Amount = 0.0
+    cgst: Amount = 0.0
+    sgst: Amount = 0.0
+    igst: Amount = 0.0
+    grand_total: Amount
 
 
 SYSTEM_PROMPT = (
@@ -100,10 +105,10 @@ class GroqExtractor:
             try:
                 reply = self._chat(messages)
                 draft = InvoiceDraft.model_validate(json.loads(reply))
-                _check_arithmetic(draft)
+                check_arithmetic(draft)
                 _check_grounded(draft, text)
                 return draft
-            except (json.JSONDecodeError, ValidationError, ValueError) as err:
+            except ValueError as err:  # includes JSON and validation errors
                 last_error = str(err)[:500]
                 log.info("extraction attempt %d rejected: %s", attempt, last_error)
                 messages.append({"role": "assistant", "content": reply})
@@ -138,10 +143,13 @@ class GroqExtractor:
             },
         )
         response.raise_for_status()
-        return response.json()["choices"][0]["message"]["content"]
+        try:
+            return response.json()["choices"][0]["message"]["content"] or ""
+        except (LookupError, TypeError) as err:
+            raise ValueError("the LLM sent no answer") from err
 
 
-def _check_arithmetic(draft: InvoiceDraft) -> None:
+def check_arithmetic(draft: InvoiceDraft) -> None:
     subtotal = sum(li.qty * li.unit_price for li in draft.lines)
     total = subtotal + draft.freight + draft.cgst + draft.sgst + draft.igst
     if abs(total - draft.grand_total) > max(2.0, 0.001 * draft.grand_total):
@@ -182,35 +190,26 @@ def _check_grounded(draft: InvoiceDraft, text: str) -> None:
 
 
 # ---- deterministic fallback -----------------------------------------------------------
-_NUM = r"([\d,]+\.?\d*)"
+_NUM = r"(\d[\d,]*\.?\d*)"
+_GAP = r"[ \t]+"  # never a newline: crossing lines made this quadratic on blank input
 
 
 def parse_known_layout(text: str) -> InvoiceDraft:
     """Parser for the layout our vendors use. Raises ExtractionError if it does not fit."""
+    try:
+        return _parse_known_layout(text)
+    except (ValueError, IndexError) as err:  # impossible date, totals that do not add up...
+        raise ExtractionError(f"the document does not read cleanly: {err}") from err
 
+
+def _parse_known_layout(text: str) -> InvoiceDraft:
     def find(pattern: str) -> str:
         m = re.search(pattern, text)
         if not m:
             raise ExtractionError(f"field not found: {pattern}")
         return m.group(1).strip()
 
-    def money(label: str) -> float:
-        m = re.search(rf"^{label}\s+{_NUM}\s*$", text, re.MULTILINE)
-        return float(m.group(1).replace(",", "")) if m else 0.0
-
-    line_re = re.compile(
-        rf"^(.{{1,44}}?)\s+(\d{{4}})\s+{_NUM}\s+{_NUM}\s+{_NUM}\s+{_NUM}\s*$", re.MULTILINE
-    )
-    lines = [
-        DraftLine(
-            description=m.group(1).strip(),
-            hsn=m.group(2),
-            qty=float(m.group(3).replace(",", "")),
-            unit_price=float(m.group(4).replace(",", "")),
-            gst_rate=float(m.group(5)),
-        )
-        for m in line_re.finditer(text)
-    ]
+    lines = [DraftLine.model_validate(row) for row in rows(text)]
     if not lines:
         raise ExtractionError("no line items found")
     vendor_name = text.splitlines()[1].strip()
@@ -221,14 +220,43 @@ def parse_known_layout(text: str) -> InvoiceDraft:
         invoice_date=datetime.strptime(find(r"Date:\s*(\d{2}-\d{2}-\d{4})"), "%d-%m-%Y").date(),
         po_number=find(r"Your PO:\s*(\S+)"),
         lines=lines,
-        freight=money("Freight & forwarding"),
-        cgst=money("CGST"),
-        sgst=money("SGST"),
-        igst=money("IGST"),
-        grand_total=money(r"GRAND TOTAL \(INR\)"),
+        freight=money(text, "Freight & forwarding"),
+        cgst=money(text, "CGST"),
+        sgst=money(text, "SGST"),
+        igst=money(text, "IGST"),
+        grand_total=money(text, r"GRAND TOTAL \(INR\)"),
     )
-    _check_arithmetic(draft)
+    check_arithmetic(draft)
     return draft
+
+
+def money(text: str, label: str) -> float:
+    """The amount at the end of the line that starts with `label`; 0 if there is none."""
+    m = re.search(rf"^{label}[ \t]+{_NUM}[ \t]*$", text, re.MULTILINE)
+    return _number(m.group(1)) if m else 0.0
+
+
+def rows(text: str) -> list[dict]:
+    """Rows of description, HSN, quantity, rate, GST % and amount, as printed and unchecked."""
+    row = re.compile(
+        rf"^(.{{1,44}}?){_GAP}(\d{{4}}){_GAP}{_NUM}{_GAP}{_NUM}{_GAP}{_NUM}{_GAP}{_NUM}[ \t]*$",
+        re.MULTILINE,
+    )
+    return [
+        {
+            "description": m.group(1).strip(),
+            "hsn": m.group(2),
+            "qty": _number(m.group(3)),
+            "unit_price": _number(m.group(4)),
+            "gst_rate": _number(m.group(5)),
+            "amount": _number(m.group(6)),
+        }
+        for m in row.finditer(text)
+    ]
+
+
+def _number(text: str) -> float:
+    return float(text.replace(",", ""))
 
 
 def draft_to_invoice(draft: InvoiceDraft, books: Books, invoice_id: str) -> Invoice:

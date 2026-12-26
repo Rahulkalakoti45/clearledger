@@ -1,8 +1,5 @@
 // Landing page: hero field, live proof numbers, and the three-agent comparison.
 // Comparison data is the real replay output for invoice SVP/26-27/428 (seed 7).
-const $ = (s) => document.querySelector(s);
-const rs = (n) => "₹" + Math.round(n).toLocaleString("en-IN");
-const pct = (x) => Math.round(x * 100) + "%";
 
 // ---- hero: the 3D memory helix -----------------------------------------------------------
 MemoryHelix($("#ledger-field"), { centerX: () => (innerWidth > 1180 ? 0.66 : 0.5), centerY: 0.52 });
@@ -40,14 +37,14 @@ const MODES = {
   naive: {
     cls: "bad", verdict: "Auto-approved · ₹4,085 paid that is no longer owed", note: "confidence 100%",
     memory: PRECEDENTS.map((p) => [...p, false]),
-    why: ["14 past freight lines from this vendor were all approved.", "100% of precedent supports APPROVE, so it approves.",
+    why: ["14 past freight lines from this vendor were all approved.", "All 14 say approve, so it approves.",
       "It never checks that contract v2, effective today, includes freight."],
   },
   clear: {
-    cls: "ask", verdict: "Escalated · the old precedents no longer apply", note: "flags: STALE_PRECEDENTS",
+    cls: "ask", verdict: "Escalated · the old approvals no longer apply", note: "the contract has changed",
     memory: PRECEDENTS.map((p) => [...p, true]),
     why: ["Recalled 14 approvals, all decided under contract v1.", "Contract v2 (freight included) is in force from 8 Nov, so they carry no weight.",
-      "It escalates. The clerk disputes, and that becomes the new precedent."],
+      "It escalates. The clerk disputes, and the agent remembers that instead."],
   },
 };
 

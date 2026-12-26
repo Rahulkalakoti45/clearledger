@@ -17,35 +17,17 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from clearledger.agent.policy import Outcome, PolicyConfig
-from clearledger.agent.precedents import AnalysisConfig
-from clearledger.agent.service import CaseFile
-from clearledger.data.generator import World
+from clearledger.agent.case import CaseFile
+from clearledger.agent.modes import Mode
+from clearledger.agent.policy import Outcome
+from clearledger.data.world import World
 from clearledger.domain.models import Resolution
 from clearledger.memory.base import MemoryStore, NullMemory
 from clearledger.simulation.session import Simulation
 
+RESULTS_DIR = Path(__file__).resolve().parents[3] / "eval" / "results"
 MINUTES_PER_MANUAL_EXCEPTION = 12.0  # read PO, GRN, contract, email vendor, note
 MINUTES_PER_AUTO_REVIEW = 0.5  # glance at the agent's resolution at payment release
-
-
-@dataclass(frozen=True)
-class Mode:
-    name: str
-    analysis: AnalysisConfig
-    policy: PolicyConfig
-    uses_memory: bool = True
-
-
-MODES: dict[str, Mode] = {
-    "stateless": Mode("stateless", AnalysisConfig(), PolicyConfig(), uses_memory=False),
-    "naive-memory": Mode(
-        "naive-memory",
-        AnalysisConfig(detect_stale=False, weight_by_similarity=False),
-        PolicyConfig(detect_drift=False, range_tolerance_pct=1e9, max_amount_at_risk=1e12),
-    ),
-    "clearledger": Mode("clearledger", AnalysisConfig(), PolicyConfig()),
-}
 
 
 @dataclass

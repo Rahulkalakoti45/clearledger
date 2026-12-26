@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from clearledger.agent.service import CaseFile, ExceptionCase
+from clearledger.agent.case import CaseFile, ExceptionCase
 from clearledger.data.documents import render_invoice_text
 from clearledger.domain.books import Books
 
@@ -57,6 +57,11 @@ def exception_view(exc_case: ExceptionCase) -> dict:
         "resolved_by": exc_case.resolved_by,
         "note": exc_case.note,
         "memory_error": exc_case.memory_error,
+        "history": [
+            {"resolution": h.resolution.value, "by": h.by, "note": h.note, "at": h.at.isoformat()}
+            for h in exc_case.history
+        ],
+        "known_fraud": exc_case.known_fraud,
     }
 
 
@@ -88,6 +93,8 @@ def case_detail(case: CaseFile, books: Books) -> dict:
         "tax": inv.tax,
         "lines": lines,
         "read_by": case.read_by,
+        "cleared": case.cleared,
+        "fraud_reported_by": case.fraud_reported_by,
         "document_text": render_invoice_text(inv, case.vendor),
         "exception_cases": [exception_view(e) for e in case.exceptions],
     }

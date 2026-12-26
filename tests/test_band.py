@@ -7,7 +7,7 @@ import json
 import httpx
 import pytest
 
-from clearledger.agent.service import CaseStatus
+from clearledger.agent.case import CaseStatus
 from clearledger.domain.models import Resolution
 from clearledger.integrations.band import ROOM_TITLE, BandBridge, BandClient
 from clearledger.memory.local_store import LocalMemory

@@ -44,8 +44,11 @@ Contracts are retained too, as world facts (`contract:V01:v2`), on the day they 
 client.recall(
     bank_id,
     "How were FREIGHT_CHARGE exceptions on invoices from Sri Venkateswara Packaging resolved, and why?",
-    tags=["vendor:V01", "exception:FREIGHT_CHARGE"], tags_match="all_strict",
-    query_timestamp="2026-11-08T23:59:00", types=["world", "experience"], budget="mid",
+    tags=["vendor:V01", "exception:FREIGHT_CHARGE"],
+    tags_match="all_strict",
+    query_timestamp="2026-11-08T23:59:00",
+    types=["world", "experience"],
+    budget="mid",
 )
 ```
 

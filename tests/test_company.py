@@ -274,7 +274,7 @@ def test_a_bill_in_another_layout_becomes_a_form_with_what_is_certain(loaded):
     assert fields["invoice_date"] == "2026-12-05" and "invoice_date" in answer["doubts"]
     [line] = fields["lines"]
     assert line["description"] == "Carton box"
-    assert (line["qty"], line["unit_price"], line["gst_rate"]) == (10, 40, "")  # not on the page
+    assert (line["qty"], line["unit_price"], line["gst_rate"]) == (10, 40, 18)
     assert "lines" in answer["doubts"] and "amounts" in answer["doubts"]
 
 

@@ -50,8 +50,9 @@ def read_form(scan: Scan, books: Books) -> dict[str, Any]:
     """`fields` for the form, and `doubts`: the names of fields a person must look at."""
     fields, doubts = _header(scan)
     order = _parties(scan.text, books, fields, doubts)
+    flush = "\n".join(line.strip() for line in scan.text.splitlines())  # totals are often indented
     for name, label in _AMOUNTS.items():
-        fields[name] = money(scan.text, f"(?i:{label})")
+        fields[name] = money(flush, f"(?i:{label})")
     _items(scan.text, order, fields, doubts)
     if not _adds_up(fields):
         doubts.add("amounts")

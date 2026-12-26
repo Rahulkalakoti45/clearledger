@@ -104,11 +104,10 @@ async function startStory() {
       if (i === 0) { ctx.firstDate = hit.date; ctx.firstVendor = hit.vendor_id; }
       const detail = await api(`/api/cases/${encodeURIComponent(hit.invoice_id)}`);
       selected = hit.invoice_id; renderInbox();
-      $("#case").innerHTML = caseHtml(detail);
-      wireCase(detail);
+      showCase(detail);
       caption(i, ch.kicker, ch.text(hit, detail));
       const el = $(`#case ${ch.spot}`);
-      if (el) { el.classList.add("spot"); el.scrollIntoView({ behavior: "smooth", block: "center" }); }
+      if (el) { el.closest("details")?.setAttribute("open", ""); el.classList.add("spot"); el.scrollIntoView({ behavior: "smooth", block: "center" }); }
       await waitOrNext(CHAPTER_MS);
     }
     if (!story.stopped) await endStory();

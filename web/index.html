@@ -17,7 +17,7 @@
 <body>
   <header class="topbar">
     <div class="brand">
-      <a href="/" class="logo">CL</a>
+      <a href="/" class="logo"><img src="/static/favicon.svg" alt="" /></a>
       <div>
         <h1><a href="/">ClearLedger</a></h1>
       </div>
@@ -59,7 +59,7 @@
       <div class="panel-head"><h2>Inbox</h2><span class="muted" id="inbox-count"></span></div>
       <div class="filters">
         <button data-filter="all" class="on">All</button>
-        <button data-filter="NEEDS_REVIEW">Needs review</button>
+        <button data-filter="NEEDS_REVIEW">Your turn</button>
         <button data-filter="AUTO_RESOLVED">Agent</button>
       </div>
       <ul id="inbox"></ul>
@@ -84,7 +84,8 @@
       </div>
     </section>
 
-    <aside class="panel memory">
+    <details class="panel memory">
+      <summary>Ask the memory, or see the proof</summary>
       <div class="tabs" role="tablist">
         <button role="tab" data-tab="ask" class="on">Ask the memory</button>
         <button role="tab" data-tab="proof">Proof</button>
@@ -96,7 +97,7 @@
         <div id="ask-a" class="answer muted">Answers come from what your team actually decided.</div>
       </div>
       <div class="tab hidden" id="tab-proof"><div id="eval"></div></div>
-    </aside>
+    </details>
   </main>
   <div id="upload" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="up-title">
     <div class="modal-card">
@@ -147,6 +148,7 @@
   <script src="/static/common.js"></script>
   <script src="/static/session.js"></script>
   <script src="/static/workbench/cases.js"></script>
+  <script src="/static/workbench/case.js"></script>
   <script src="/static/workbench/upload.js"></script>
   <script src="/static/workbench/scan.js"></script>
   <script src="/static/workbench/dossier.js"></script>

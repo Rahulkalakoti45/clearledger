@@ -215,7 +215,7 @@ data model is ready for them); the demo workbench is single-tenant.
 
 ```bash
 pip install -e ".[dev]"
-make test                      # 189 tests, offline (7 need Tesseract)
+make test                      # 191 tests, offline (7 need Tesseract)
 make eval                      # 90-day replay with the offline memory double
 ```
 

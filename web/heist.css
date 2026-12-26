@@ -37,15 +37,29 @@
 .waiting { font-size: 19px; line-height: 1.55; max-width: 40ch; margin: 0; color: var(--on-desk-muted); }
 .working { animation: breathe 1.6s ease-in-out infinite; }
 @keyframes breathe { 50% { opacity: .45; } }
-.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
+.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; align-items: end; }
 .side h3 { font-size: 15px; margin-bottom: 10px; }
-.side .bill { margin-bottom: 22px; }
-.side p { margin: 0 0 8px; font-size: 14.5px; line-height: 1.5; overflow-wrap: anywhere; }
-.prelude { margin: 0 0 22px; padding: 0; list-style: none; font: 12.5px/1.8 var(--typed); color: var(--on-desk-muted); }
+/* When ClearLedger refuses, that is the bill to look at. */
+.caught .duo { grid-template-columns: 4fr 6fr; }
+.caught .side:first-child { opacity: .8; }
+.caught .side:first-child .bill { font-size: 11.5px; }
+.caught .side:last-child h3 { font-size: 20px; }
+.caught .side:last-child .bill { font-size: 15px; padding: 24px 26px 142px; }
+.caught .side:last-child .bill header b { font-size: 19px; }
+.caught .side:last-child .stamp { font-size: clamp(44px, 5.4vw, 70px); border-width: 7px; right: 22px; bottom: 26px; }
+.after { margin-top: 30px; }
+.because { margin: 10px 0 0; font-size: 18px; line-height: 1.5; color: var(--on-desk-muted); max-width: 60ch; }
+.setup { margin-top: 14px; font-size: 14px; color: var(--on-desk-muted); }
+.setup ul { margin: 8px 0 0; padding-left: 18px; line-height: 1.7; } .setup p { margin: 12px 0 0; }
+/* Bills, first stamp, a pause, second stamp, and only then the words. */
+.plays .side:last-child .bill { animation: thud .22s calc(var(--at) + .24s) ease-out; }
+.plays .after { animation: tell .45s 2.05s ease-out both; }
+@keyframes thud { 40% { transform: translateY(5px) rotate(.5deg); } }
+@keyframes tell { from { opacity: 0; transform: translateY(12px); } }
 .next { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--desk-line); display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
 .next p { margin: 0; flex: 1 1 260px; font-size: 16px; line-height: 1.5; }
 .next button { padding: 12px 18px; font-size: 15px; background: #fff; color: var(--ink); border: 0; font-weight: 700; }
-.explain { font-size: 18px; max-width: 62ch; padding: 22px 24px; transform: rotate(-.6deg); }
+.explain { margin-top: 24px; font-size: 18px; max-width: 62ch; padding: 22px 24px; transform: rotate(-.6deg); }
 .explain p { white-space: pre-wrap; }
 .explain.thinking p { opacity: .65; }
 
@@ -66,6 +80,7 @@
 @media (max-width: 600px) {
   .wrap { padding: 0 16px; }
   .desk { padding: 28px 0 40px; }
-  .duo { grid-template-columns: 1fr; }
+  .duo, .caught .duo { grid-template-columns: 1fr; }
+  .caught .side:last-child .bill { font-size: 13px; padding: 18px 18px 108px; }
   .result { min-height: 0; }
 }

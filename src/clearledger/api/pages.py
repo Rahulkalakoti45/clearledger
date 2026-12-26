@@ -9,6 +9,7 @@ file has a new address, and an unchanged one never needs to be fetched again.
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 from functools import lru_cache
 from pathlib import Path
@@ -39,6 +40,9 @@ def version_of(name: str) -> str:
 def _page(name: str) -> HTMLResponse:
     html = (WEB_DIR / name).read_text()
     html = _STATIC.sub(lambda m: f"{m[0]}?v={version_of(m[1])}", html)
+    # Chat apps need the full address of the preview picture. Render tells us our own.
+    site = os.getenv("RENDER_EXTERNAL_URL", "").rstrip("/")
+    html = html.replace('content="/static/', f'content="{site}/static/')
     return HTMLResponse(html, headers={"Cache-Control": CHECK_FIRST})
 
 

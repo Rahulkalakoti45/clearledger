@@ -63,9 +63,7 @@ async function showDecision(result) {
   await refresh();
   selected = result.invoice_id;
   renderInbox();
-  $("#case").innerHTML = caseHtml(result).replace('<div class="case-head">',
-    `<div class="uploaded-banner">Uploaded document, read from: <b>${esc(result.read_by)}</b></div><div class="case-head">`);
-  wireCase(result);
+  showCase(result, `Uploaded document, read from: <b>${esc(result.read_by)}</b>`);
 }
 
 function showUploadError(message) {

@@ -21,6 +21,7 @@ services:
     env_file: .env
     environment:
       HINDSIGHT_URL: http://hindsight:8888
+      CLEARLEDGER_OWN_DATA: "yes"  # safe here: the port above is open to this computer only
     depends_on: [hindsight]  # the app connects lazily on the first request
 
 volumes:

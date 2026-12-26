@@ -88,7 +88,9 @@ class Simulation:
         po = self.books.purchase_orders[invoice.po_number]
         if po.vendor_id != invoice.vendor_id:
             raise IntakeError(f"Purchase order {po.po_number} was issued to another vendor.")
-        latest = max(i.invoice_date for i in self.world.invoices) + timedelta(days=31)
+        # The demo's own calendar, or the real one for a company's own bills.
+        last = max((i.invoice_date for i in self.world.invoices), default=date.today())
+        latest = last + timedelta(days=31)
         if not po.issued_on <= invoice.invoice_date <= latest:
             raise IntakeError(
                 f"Invoice date {invoice.invoice_date} is not plausible for an order issued on "
@@ -168,6 +170,11 @@ class Simulation:
         case = self.case(invoice_id)
         self.agent.report_fraud(case, by=by, on=self.today)
         return case
+
+    def restock(self, world: World) -> None:
+        """Newer vendors, orders and contracts. Bills, decisions and memory stay."""
+        self.world = world
+        self.books.stock(world.vendors, world.contracts, world.purchase_orders, world.receipts)
 
     def case(self, invoice_id: str) -> CaseFile:
         for case in self.cases:

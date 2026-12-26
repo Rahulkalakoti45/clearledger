@@ -11,7 +11,14 @@ import re
 from collections import defaultdict
 from datetime import date
 
-from clearledger.domain.models import Contract, GoodsReceipt, Invoice, PurchaseOrder, Vendor
+from clearledger.domain.models import (
+    Contract,
+    GoodsReceipt,
+    Invoice,
+    LineItem,
+    PurchaseOrder,
+    Vendor,
+)
 
 # Expected GST rate per HSN/SAC code (percent).
 HSN_GST_RATES: dict[str, float] = {
@@ -30,6 +37,9 @@ HSN_GST_RATES: dict[str, float] = {
 }
 
 
+GST_RATES = {0.0, 0.1, 0.25, 1.5, 3.0, 5.0, 6.0, 7.5, 12.0, 18.0, 28.0, 40.0}  # that exist
+
+
 def _invoice_key(invoice: Invoice) -> tuple[str, str]:
     """ "inv 7/26" and "INV-7-26" are the same number retyped, so they are duplicates."""
     return invoice.vendor_id, re.sub(r"[\s/_.\-]+", "-", invoice.invoice_number.strip().upper())
@@ -43,6 +53,18 @@ class Books:
         purchase_orders: list[PurchaseOrder],
         receipts: list[GoodsReceipt],
     ) -> None:
+        self.stock(vendors, contracts, purchase_orders, receipts)
+        self._seen_invoices: dict[tuple[str, str], Invoice] = {}
+        self._void: set[str] = set()
+
+    def stock(
+        self,
+        vendors: list[Vendor],
+        contracts: list[Contract],
+        purchase_orders: list[PurchaseOrder],
+        receipts: list[GoodsReceipt],
+    ) -> None:
+        """Set the master data. The invoices seen so far stay."""
         self.vendors = {v.id: v for v in vendors}
         self._contracts: dict[str, list[Contract]] = defaultdict(list)
         for c in sorted(contracts, key=lambda c: c.effective_from):
@@ -51,8 +73,6 @@ class Books:
         self._receipts: dict[str, list[GoodsReceipt]] = defaultdict(list)
         for r in receipts:
             self._receipts[r.po_number].append(r)
-        self._seen_invoices: dict[tuple[str, str], Invoice] = {}
-        self._void: set[str] = set()
 
     def vendor(self, vendor_id: str) -> Vendor:
         return self.vendors[vendor_id]
@@ -63,6 +83,10 @@ class Books:
 
     def contracts_for(self, vendor_id: str) -> list[Contract]:
         return list(self._contracts[vendor_id])
+
+    def ordered_line(self, po_number: str, sku: str) -> LineItem | None:
+        po = self.purchase_orders.get(po_number)
+        return next((line for line in (po.lines if po else []) if line.sku == sku), None)
 
     def received_qty(self, po_number: str, sku: str, as_of: date) -> float:
         return sum(

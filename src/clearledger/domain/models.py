@@ -6,14 +6,27 @@ invoice) and `agent` (what to do about it).
 
 from __future__ import annotations
 
+import re
 from datetime import date
 from enum import StrEnum
+from unicodedata import category
 
 from pydantic import BaseModel, Field
 
 BUYER_NAME = "Deccan Fresh Foods Pvt Ltd"
 BUYER_GSTIN = "36AADCD7712K1Z4"
 BUYER_STATE_CODE = "36"  # Telangana
+
+
+def same_text(name: str) -> str:
+    """Names equal apart from capitals and punctuation get the same key.
+
+    "5-ply Carton" is "5 PLY CARTON". "Pipe 1.5" is not "Pipe 15": points inside numbers count.
+    """
+    text = re.sub(r"(?<!\d)[./]|[./](?!\d)", " ", name.casefold())
+    # Marks carry the vowels of Indian scripts, so they are kept with the letters.
+    kept = (c if c.isalnum() or c in "./" or category(c)[0] == "M" else " " for c in text)
+    return " ".join("".join(kept).split())
 
 
 class ExceptionType(StrEnum):

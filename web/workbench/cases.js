@@ -20,7 +20,7 @@ let selected = null;
 let filter = "all";
 
 function busy(on) {
-  for (const id of ["#btn-next", "#btn-ff", "#btn-reset", "#btn-upload", "#btn-story"]) $(id).disabled = on;
+  for (const id of ["#btn-next", "#btn-ff", "#btn-reset", "#btn-upload", "#btn-story", "#btn-company"]) $(id).disabled = on;
 }
 
 function renderBand(band) {
@@ -38,12 +38,13 @@ function renderBand(band) {
 
 async function refresh() {
   state = await api("/api/state");
+  document.body.classList.toggle("own-company", state.company);
   const mem = { hindsight: "Hindsight", local: "Offline memory", none: "No memory" }[state.memory] || state.memory;
-  $("#chip-status").textContent = state.today ? `${mem} · day ${dayNumber(state.today)}` : `${mem} · not started`;
+  $("#chip-status").textContent = state.company ? `${mem} · your company` : state.today ? `${mem} · day ${dayNumber(state.today)}` : `${mem} · not started`;
   $("#chip-status").classList.toggle("on", state.memory === "hindsight");
   $("#chip-status").title = `Memory: ${state.memory} · reader: ${state.llm || "deterministic parser"}` + (state.today ? ` · ${state.today}` : "");
   renderBand(state.band);
-  tween("#k-processed", state.processed, (v) => `${Math.round(v)} / ${state.total}`);
+  tween("#k-processed", state.company ? state.cases.length : state.processed, (v) => (state.company ? Math.round(v) : `${Math.round(v)} / ${state.total}`));
   tween("#k-recent", state.recent_automation_rate, pct);
   tween("#k-review", state.needs_review, (v) => Math.round(v));
   $("#sel-memory").value = state.memory;
@@ -62,7 +63,8 @@ function renderInbox() {
   const cases = state.cases.filter((c) => filter === "all" || c.status === filter);
   $("#inbox-count").textContent = `${cases.length} shown`;
   if (!state.cases.length) {
-    $("#inbox").innerHTML = `<li class="inbox-empty">182 invoices are waiting in the mailroom.<br />Press <b>Next invoice</b> to start.</li>`;
+    $("#inbox").innerHTML = state.company ? `<li class="inbox-empty">No bills yet.<br />Press <b>Upload invoice</b> to add one.</li>`
+      : `<li class="inbox-empty">182 invoices are waiting in the mailroom.<br />Press <b>Next invoice</b> to start.</li>`;
     return;
   }
   $("#inbox").innerHTML = cases.map((c) => `

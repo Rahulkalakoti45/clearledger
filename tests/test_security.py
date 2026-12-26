@@ -15,7 +15,7 @@ from conftest import bench_of, make_books, make_invoice, offline
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from clearledger.api import auth, cases, documents, heist, status, workbench
+from clearledger.api import auth, cases, company, documents, heist, status, workbench
 from clearledger.api.pages import WEB_DIR
 from clearledger.api.security import MAX_BODY_BYTES, RateLimit, SecurityMiddleware
 from clearledger.config import Settings
@@ -366,7 +366,7 @@ FREE |= {"/api/session", "/api/heist"}
 def test_every_route_that_can_cost_money_has_a_limit():
     """A route added later must get a limit, or be listed as free."""
     limited = 0
-    for module in (auth, cases, documents, heist, status):
+    for module in (auth, cases, company, documents, heist, status):
         for route in module.router.routes:
             if route.path in FREE:
                 continue

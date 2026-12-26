@@ -47,13 +47,14 @@ def _check_duplicate(invoice: Invoice, books: Books) -> ApException | None:
 
 def _check_price(invoice: Invoice, books: Books) -> ApException | None:
     contract = books.active_contract(invoice.vendor_id, invoice.invoice_date)
-    if contract is None:
-        return None
+    prices = contract.unit_prices if contract else {}
     over, base, worst_sku = 0.0, 0.0, ""
     worst_pct = 0.0
     for line in invoice.lines:
-        agreed = contract.unit_prices.get(line.sku)
-        if agreed is None:
+        ordered = books.ordered_line(invoice.po_number, line.sku)
+        # Nothing in the contract about this item: then the order is what was agreed.
+        agreed = prices.get(line.sku) or (ordered.unit_price if ordered else 0.0)
+        if not agreed:
             continue
         pct = (line.unit_price - agreed) / agreed * 100
         if pct > PRICE_TOLERANCE_PCT:
@@ -64,13 +65,14 @@ def _check_price(invoice: Invoice, books: Books) -> ApException | None:
     if over <= 0:
         return None
     variance = round(over / base * 100, 2)
+    source = f"contract v{contract.version}" if contract else "order"
     return _exception(
         invoice,
         ExceptionType.PRICE_VARIANCE,
-        f"Billed {variance}% above contract v{contract.version} prices (worst: {worst_sku})",
+        f"Billed {variance}% above {source} prices (worst: {worst_sku})",
         variance_pct=variance,
         amount_at_risk=round(over, 2),
-        details={"contract_version": contract.version, "worst_sku": worst_sku},
+        details={"contract_version": contract.version if contract else 0, "worst_sku": worst_sku},
     )
 
 
@@ -123,10 +125,9 @@ def _check_tax(invoice: Invoice, books: Books) -> ApException | None:
 
 
 def _expected_rate(line: LineItem, invoice: Invoice, books: Books) -> float:
-    """The rate for what was ordered. The invoice's own HSN is used only if the PO has none."""
-    po = books.purchase_orders.get(invoice.po_number)
-    ordered = next((p for p in (po.lines if po else []) if p.sku == line.sku), line)
-    return HSN_GST_RATES.get(ordered.hsn, ordered.gst_rate)
+    """The rate for what was ordered. The invoice's own HSN is used only if it is not on the PO."""
+    ordered = books.ordered_line(invoice.po_number, line.sku)
+    return ordered.gst_rate if ordered else HSN_GST_RATES.get(line.hsn, line.gst_rate)
 
 
 def _check_tax_rate(invoice: Invoice, books: Books) -> ApException | None:

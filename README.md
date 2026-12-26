@@ -112,6 +112,29 @@ the invoice date, and decided, in one pass. No invoice to hand? Download one fro
 mailroom list in the same dialog, edit it (raise a rate, add freight) and drop it back: the
 change is caught. Upload the same invoice twice and the second copy is blocked as a duplicate.
 
+### Use your own company's data
+
+On your own computer (`clearledger serve`) or a site with sign-in, choose **More > Use my
+company's data** and drop an Excel file with three lists, or CSV files. The dialog has an example
+to fill in.
+
+| List | Needs | Optional |
+|---|---|---|
+| Vendors | Vendor, GSTIN | State |
+| Orders | Order number, Vendor, Order date, Item, Quantity, Rate, GST % | HSN, Received quantity |
+| Contracts (optional) | Vendor, From date, Item, Agreed rate | Delivery included |
+
+* Other common headings work too (Supplier, PO No, Qty). Dates are read day first.
+* Nothing loads until every row is right; each mistake is named with its row.
+* Without a contract, prices are checked against the order. Without received quantities, bills
+  are checked against what was ordered.
+* A newer file adds to the desk: bills, decisions and memory stay. New contract terms need a later
+  From date, because past decisions refer to the old ones.
+* The agent only uses decisions dated up to the bill's own date, so upload older bills first.
+* **The shared public demo refuses company data**, since every visitor sees the same desk.
+* This is for trying it out: lists and bills are kept while the program runs, not saved. With
+  Hindsight on, decisions (vendor, amount, reason) are sent there; with Groq on, bill text is too.
+
 ### Vendor dossier: the memory, made visible
 
 Click a vendor name. The dossier is rebuilt live from Hindsight `recall`: every decision
@@ -223,7 +246,7 @@ data model is ready for them); the demo workbench is single-tenant.
 
 ```bash
 pip install -e ".[dev]"
-make test                      # 201 tests, offline (7 need Tesseract)
+make test                      # 240 tests, offline (7 need Tesseract)
 make eval                      # 90-day replay with the offline memory double
 ```
 
@@ -293,7 +316,7 @@ Tesseract is in the Docker image. To read photos when running without Docker:
 - Writes from other websites are refused, bodies are limited to 5 MB, and every call that can
   cost credits or heavy work has a shared limit.
 - Pages may not contain inline scripts or styles, so injected markup can do nothing.
-- Uploaded PDFs and pictures are opened in a separate process with no API keys, limited memory
+- Uploaded PDFs, pictures and Excel files are opened in a separate process with no API keys, limited memory
   and a deadline, so a hostile file can only stop its own reading. Only a few files may wait at
   once, so a flood of them cannot freeze the site.
 - The Docker image installs exact versions and checks the fingerprint of each package

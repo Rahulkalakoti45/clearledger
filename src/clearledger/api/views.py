@@ -57,6 +57,10 @@ def exception_view(exc_case: ExceptionCase) -> dict:
         "resolved_by": exc_case.resolved_by,
         "note": exc_case.note,
         "memory_error": exc_case.memory_error,
+        "history": [
+            {"resolution": h.resolution.value, "by": h.by, "note": h.note, "at": h.at.isoformat()}
+            for h in exc_case.history
+        ],
         "known_fraud": exc_case.known_fraud,
     }
 

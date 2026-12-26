@@ -162,6 +162,8 @@ function exceptionHtml(c, e) {
         ${e.memory_error ? `<p class="flag">${esc(e.memory_error)}</p>` : ""}
         ${done ? `<p class="resolved-note">“${esc(e.note)}”<span>stored in memory</span></p>` : ""}
         ${prec}${beliefs}
+        ${e.history.length > 1 ? `<details><summary class="muted">Decided ${e.history.length} times</summary><ul class="history">${e.history.map((h) =>
+          `<li><b>${h.resolution[0] + h.resolution.slice(1).toLowerCase()}</b> by ${esc(h.by)}, ${new Date(h.at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}<br /><span class="muted">${esc(h.note)}</span></li>`).join("")}</ul></details>` : ""}
         ${done ? `<details><summary class="muted">Override this decision (replaces the memory)</summary>${form}</details>` : form}
       </div>
     </div>`;

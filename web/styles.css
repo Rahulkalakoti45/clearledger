@@ -384,3 +384,17 @@ body.story-on .grid { padding-bottom: 200px; }
   .modal-card { padding: 20px 16px; overflow-x: hidden; }
 }
 .inbox li:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+
+/* ---------- sign-in ---------- */
+.signed-in .demo-only, .clerk-only .admin-only { display: none !important; }
+#who { display: inline-flex; align-items: center; gap: 8px; padding: 3px 4px 3px 12px; color: var(--ink); }
+#who[hidden] { display: none; }
+#who button { padding: 2px 10px; font-size: 12px; border-radius: 99px; }
+.sign-in { background: var(--bg); }
+.sign-in .modal-card { width: min(380px, 92vw); display: grid; gap: 12px; }
+.sign-in h2 { font-size: 24px; margin: 0; }
+.sign-in p { margin: 0; }
+.sign-in label { display: grid; gap: 4px; font-size: 13px; }
+.sign-in input { font: inherit; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--raise); }
+.sign-in .primary { justify-content: center; padding: 11px; margin-top: 4px; }
+.history { margin: 6px 0; padding-left: 18px; font-size: 13px; line-height: 1.6; }

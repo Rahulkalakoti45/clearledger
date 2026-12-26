@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import UTC, date, datetime
 from enum import StrEnum
 
 from clearledger.agent.immunity import Signal
@@ -22,6 +22,14 @@ class CaseStatus(StrEnum):
     RESOLVED = "RESOLVED"  # a human finished it
 
 
+@dataclass(frozen=True)
+class Entry:
+    resolution: Resolution
+    by: str
+    note: str
+    at: datetime
+
+
 @dataclass
 class ExceptionCase:
     exception: ApException
@@ -33,6 +41,11 @@ class ExceptionCase:
     note: str = ""
     memory_error: str | None = None
     signals: list[Signal] = field(default_factory=list)  # weak on their own, see immunity.py
+    history: list[Entry] = field(default_factory=list)  # every decision, also overridden ones
+
+    def decide(self, resolution: Resolution, by: str, note: str) -> None:
+        self.final, self.resolved_by, self.note = resolution, by, note
+        self.history.append(Entry(resolution, by, note, datetime.now(UTC)))
 
     @property
     def known_fraud(self) -> bool:

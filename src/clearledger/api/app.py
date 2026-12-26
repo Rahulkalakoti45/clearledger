@@ -17,7 +17,7 @@ from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
 
-from clearledger.api import cases, documents, heist, pages
+from clearledger.api import auth, cases, documents, heist, pages
 from clearledger.api.errors import invalid_request
 from clearledger.api.security import SecurityMiddleware
 from clearledger.api.workbench import Workbench
@@ -40,10 +40,15 @@ def bench() -> Workbench:
 app = FastAPI(title="ClearLedger", version="0.1.0", docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(SecurityMiddleware, access_code=settings.access_code)
 app.add_exception_handler(RequestValidationError, invalid_request)
+app.state.auth = auth.Auth(lambda: settings)
+if settings.users_file:
+    app.state.auth.users.check()
 app.state.bench = lambda: bench()
 app.state.heist = heist.ArenaHost(lambda: settings)
-for module in (cases, documents, heist, pages):
-    app.include_router(module.router)
+app.include_router(auth.router)
+app.include_router(pages.router)
+for module in (cases, documents, heist):
+    app.include_router(module.router, dependencies=[auth.members_only])
 app.mount("/static", StaticFiles(directory=pages.WEB_DIR), name="static")
 
 

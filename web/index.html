@@ -23,23 +23,24 @@
     </div>
     <span class="chip" id="chip-status" title="">…</span>
     <span class="chip" id="chip-band" hidden></span>
+    <span class="chip" id="who" hidden><span></span><button type="button">Sign out</button></span>
     <div class="actions">
       <button id="btn-next" class="primary"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M5 3l6 5-6 5z" fill="currentColor"/></svg>Next invoice</button>
-      <button id="btn-ff" class="icon" title="Skip ahead 2 weeks (a senior clerk answers anything the agent asks)" aria-label="Skip ahead 2 weeks"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 3l6 5-6 5zM8 3l6 5-6 5z" fill="currentColor"/></svg></button>
+      <button id="btn-ff" class="icon demo-only" title="Skip ahead 2 weeks (a senior clerk answers anything the agent asks)" aria-label="Skip ahead 2 weeks"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 3l6 5-6 5zM8 3l6 5-6 5z" fill="currentColor"/></svg></button>
       <a class="rob-link" href="/heist">Rob the agent</a>
       <button id="btn-upload" class="upload-btn"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M8 11V2M4.5 5.5L8 2l3.5 3.5M2.5 10.5v3h11v-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Upload invoice</button>
-      <details class="menu" id="menu">
+      <details class="menu admin-only" id="menu">
         <summary aria-label="More options">More</summary>
         <div class="menu-items">
-          <button id="btn-story" class="story-btn"><svg viewBox="0 0 16 16" width="13" height="13"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.5 5.3l4 2.7-4 2.7z" fill="currentColor"/></svg>60-second story</button>
-          <hr />
-          <label for="sel-memory">Memory for a fresh start</label>
-          <select id="sel-memory">
+          <button id="btn-story" class="story-btn demo-only"><svg viewBox="0 0 16 16" width="13" height="13"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.5 5.3l4 2.7-4 2.7z" fill="currentColor"/></svg>60-second story</button>
+          <hr class="demo-only" />
+          <label for="sel-memory" class="admin-only">Memory for a fresh start</label>
+          <select id="sel-memory" class="admin-only">
             <option value="hindsight">Hindsight</option>
             <option value="local">Local (offline)</option>
             <option value="none">No memory</option>
           </select>
-          <button id="btn-reset">Start over</button>
+          <button id="btn-reset" class="admin-only">Start over</button>
         </div>
       </details>
     </div>
@@ -71,7 +72,7 @@
           <h2>Watch the agent <span class="grad">learn.</span></h2>
           <p>It starts knowing nothing. Every decision you make teaches it.</p>
           <div class="empty-cta">
-            <button class="primary" id="empty-story">▶ Watch the 60-second story</button>
+            <button class="primary demo-only" id="empty-story">▶ Watch the 60-second story</button>
             <button id="empty-next">Process the first invoice</button>
           </div>
         </div>
@@ -140,6 +141,7 @@
     </div>
   </div>
   <script src="/static/common.js"></script>
+  <script src="/static/session.js"></script>
   <script src="/static/helix.js"></script>
   <script src="/static/workbench/cases.js"></script>
   <script src="/static/workbench/upload.js"></script>

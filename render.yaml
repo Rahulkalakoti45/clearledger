@@ -23,5 +23,7 @@ services:
         sync: false   # optional: send escalations to a Band room (band.ai)
       - key: CLEARLEDGER_ACCESS_CODE
         sync: false   # optional: ask visitors for a code
+      - key: CLEARLEDGER_USERS
+        sync: false   # optional: /etc/secrets/users.json, uploaded as a secret file
       - key: GROQ_MODEL
         value: openai/gpt-oss-120b

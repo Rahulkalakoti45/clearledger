@@ -4,6 +4,7 @@ from datetime import date
 
 import pytest
 
+from clearledger.api.auth import sign_ins
 from clearledger.api.security import costly, steps
 from clearledger.data.generator import generate_world
 from clearledger.data.world import World
@@ -93,3 +94,4 @@ def make_invoice(
 def fresh_rate_limit():
     costly.reset()
     steps.reset()
+    sign_ins.reset()

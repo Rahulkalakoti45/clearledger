@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 
+from clearledger.api.auth import Person
 from clearledger.api.security import costly
 from clearledger.api.views import case_detail
 from clearledger.api.workbench import Bench, Workbench
@@ -28,7 +29,6 @@ from clearledger.simulation.session import IntakeError
 log = logging.getLogger(__name__)
 router = APIRouter()
 MAX_INVOICE_CHARS = 60_000
-CHECKED = "a form checked by a person"
 
 
 @router.get("/api/samples")
@@ -123,13 +123,13 @@ def _form_for_new_layout(wb: Workbench, text: str, err: ExtractionError) -> dict
 
 
 @router.post("/api/invoices/confirm", dependencies=[Depends(costly)])
-def confirm_reading(wb: Bench, draft: InvoiceDraft) -> dict:
+def confirm_reading(wb: Bench, draft: InvoiceDraft, person: Person) -> dict:
     """What a person confirmed or typed after looking at the picture."""
     try:
         check_arithmetic(draft)
     except ValueError as err:
         raise HTTPException(422, "The lines, charges and GST do not add up to the total.") from err
-    return _decide(wb, draft, CHECKED)
+    return _decide(wb, draft, f"a form checked by {person.name if person else 'a person'}")
 
 
 def _decide(wb: Workbench, draft: InvoiceDraft, method: str) -> dict:

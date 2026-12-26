@@ -55,10 +55,11 @@ const menu = $("#menu");
 document.addEventListener("click", (ev) => { if (!menu.contains(ev.target) || ev.target.closest("#menu button")) menu.open = false; });
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") menu.open = false; });
 
-refresh()
+ensureSignedIn()
+  .then(refresh)
   .then(() => {
     // "Memory is empty" is only true on day 1. After a reload, go back to work in progress.
-    const wantsStory = new URLSearchParams(location.search).has("story");
+    const wantsStory = new URLSearchParams(location.search).has("story") && !me;
     const open = state.cases.find((c) => c.status === "NEEDS_REVIEW") || state.cases[0];
     if (open && !wantsStory) return openCase(open.invoice_id);
     $("#case .empty").classList.remove("unknown");

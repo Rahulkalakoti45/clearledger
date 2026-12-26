@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from clearledger.agent.case import AGENT_NAME, CaseStatus
 from clearledger.agent.dossier import build_dossier
+from clearledger.api.auth import Person, admins_only
 from clearledger.api.errors import memory_unavailable
 from clearledger.api.schemas import (
     AskRequest,
@@ -49,7 +50,10 @@ def state(wb: Bench) -> dict:
 
 
 @router.post("/api/step", dependencies=[Depends(steps)])
-def step(wb: Bench, req: StepRequest) -> dict:
+def step(wb: Bench, req: StepRequest, person: Person) -> dict:
+    if req.autopilot and person:
+        # It answers in the names of made-up clerks, which is fine only in the demo.
+        raise HTTPException(403, "Skipping ahead is only for the demo without sign-in.")
     with wb.lock:
         processed = []
         for _ in range(req.count):
@@ -73,11 +77,12 @@ def get_case(wb: Bench, invoice_id: str) -> dict:
 
 
 @router.post("/api/cases/{invoice_id}/resolve")
-def resolve(wb: Bench, invoice_id: str, req: ResolveRequest) -> dict:
+def resolve(wb: Bench, invoice_id: str, req: ResolveRequest, person: Person) -> dict:
+    clerk = person.name if person else req.clerk
     with wb.lock:
         try:
             case = wb.sim.human_resolve(
-                invoice_id, req.exception_type, req.resolution, req.clerk, req.note
+                invoice_id, req.exception_type, req.resolution, clerk, req.note
             )
         except KeyError as err:
             raise HTTPException(404, "unknown invoice or exception") from err
@@ -86,12 +91,12 @@ def resolve(wb: Bench, invoice_id: str, req: ResolveRequest) -> dict:
         except Exception as err:
             raise memory_unavailable(err) from err
     if wb.band:
-        wb.band.later(wb.band.closed_elsewhere, invoice_id, req.exception_type, req.clerk)
+        wb.band.later(wb.band.closed_elsewhere, invoice_id, req.exception_type, clerk)
     return case_detail(case, wb.sim.books)
 
 
 @router.post("/api/cases/{invoice_id}/report-fraud")
-def report_fraud(wb: Bench, invoice_id: str, req: FraudReport) -> dict:
+def report_fraud(wb: Bench, invoice_id: str, req: FraudReport, person: Person) -> dict:
     """A cleared invoice turned out to be fraud: heal the memory and learn an antibody."""
     with wb.lock:
         try:
@@ -101,7 +106,7 @@ def report_fraud(wb: Bench, invoice_id: str, req: FraudReport) -> dict:
         if not case.cleared:
             raise HTTPException(409, "only an invoice cleared for payment can be reported")
         try:
-            wb.sim.report_fraud(invoice_id, req.clerk)
+            wb.sim.report_fraud(invoice_id, person.name if person else req.clerk)
         except Exception as err:
             raise memory_unavailable(err) from err
         return case_detail(case, wb.sim.books)
@@ -115,7 +120,7 @@ def ask(wb: Bench, req: AskRequest) -> dict:
         raise memory_unavailable(err) from err
 
 
-@router.post("/api/reset", dependencies=[Depends(costly)])
+@router.post("/api/reset", dependencies=[admins_only, Depends(costly)])
 def reset(wb: Bench, req: ResetRequest) -> dict:
     with wb.lock:
         try:

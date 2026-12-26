@@ -13,6 +13,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from clearledger.agent import fraud
+from clearledger.api.auth import admins_only
 from clearledger.api.errors import memory_unavailable
 from clearledger.api.heist_views import antibody_view, arena_view
 from clearledger.api.schemas import AttackRequest
@@ -122,7 +123,7 @@ def reset(host: Host) -> dict:
         return arena_view(arena)
 
 
-@router.post("/vaccinate", dependencies=spends_credits)
+@router.post("/vaccinate", dependencies=[admins_only, *spends_credits])
 def vaccinate(host: Host, wb: Bench) -> dict:
     """Copy the arena's antibodies into the workbench's memory (Hindsight when live)."""
     with host.playing() as arena:

@@ -12,7 +12,7 @@
   <div class="aurora" aria-hidden="true"></div>
   <header class="topbar">
     <div class="brand"><a href="/" class="logo">CL</a><h1><a href="/">ClearLedger</a></h1></div>
-    <span class="chip" id="memory"></span><div class="actions"><a class="plain" href="/app">Workbench</a><button id="reset" class="ghost" disabled>Start over</button></div>
+    <span class="chip" id="memory"></span><span class="chip" id="who" hidden><span></span><button type="button">Sign out</button></span><div class="actions"><a class="plain" href="/app">Workbench</a><button id="reset" class="ghost" disabled>Start over</button></div>
   </header>
 
   <main class="heist">
@@ -53,6 +53,7 @@
     <section class="panel bench" id="bench" hidden></section>
   </main>
   <script src="/static/common.js"></script>
+  <script src="/static/session.js"></script>
   <script src="/static/heist.js"></script>
 </body>
 </html>

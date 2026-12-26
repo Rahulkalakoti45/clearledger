@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from clearledger.memory.base import MemoryStore, NullMemory
 
@@ -25,6 +26,7 @@ class Settings:
     band_chat_id: str | None = None
     band_human_id: str | None = None
     access_code: str | None = field(default=None, repr=False)
+    users_file: Path | None = None  # personal sign-in, if set
 
     def __post_init__(self) -> None:
         # Guessing is not slowed down (that would let a stranger lock everyone out), so the
@@ -48,6 +50,7 @@ class Settings:
             band_chat_id=os.getenv("BAND_CHAT_ID") or None,
             band_human_id=os.getenv("BAND_HUMAN_ID") or None,
             access_code=os.getenv("CLEARLEDGER_ACCESS_CODE") or None,
+            users_file=Path(users) if (users := os.getenv("CLEARLEDGER_USERS")) else None,
         )
 
 

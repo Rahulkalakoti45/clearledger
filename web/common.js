@@ -21,6 +21,7 @@ async function api(path, body) {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && path !== "/api/session") location.reload();  // signed out meanwhile
   if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "That did not work. Try again.");
   return data;
 }

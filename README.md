@@ -215,7 +215,7 @@ data model is ready for them); the demo workbench is single-tenant.
 
 ```bash
 pip install -e ".[dev]"
-make test                      # 159 tests, offline (7 need Tesseract)
+make test                      # 182 tests, offline (7 need Tesseract)
 make eval                      # 90-day replay with the offline memory double
 ```
 
@@ -286,9 +286,29 @@ Tesseract is in the Docker image. To read photos when running without Docker:
 - Uploaded PDFs and pictures are opened in a separate process with no API keys, limited memory
   and a deadline, so a hostile file can only stop its own reading.
 - The Docker image installs exact versions (`requirements.lock`, refreshed with `make lock`).
-- Clerk names are typed, not verified. Real use needs company sign-in in front of the app.
+- In the demo without sign-in, clerk names are typed, not verified. See below for real use.
 
-Each finding from the security review is a test in `tests/test_security.py`.
+Each finding from the security reviews is a test in `tests/test_security.py`.
+
+### Personal sign-in
+
+Off by default, so the public demo stays open. To switch it on:
+
+```bash
+clearledger user add priya --name "Priya Sharma"     # asks for a password, does not show it
+clearledger user add ravi --name "Ravi Teja" --admin # may also wipe the memory
+```
+
+Then set `CLEARLEDGER_USERS=users.json` in `.env` and restart. From then on:
+
+- Every data route needs a session, and decisions carry the signed-in person's name, whatever
+  the browser sends. Overridden decisions stay visible with both names.
+- Passwords are stored as salted scrypt hashes. Ten wrong tries block a login for five minutes.
+- Removing someone or changing a password signs them out at once. Sessions last eight hours.
+- "Skip ahead" and the story are off, because they decide in the names of made-up clerks.
+
+**Limits:** no company single sign-on or second factor yet. Sessions and the decision history
+are lost on restart. Replies through Band carry the Band user's name, checked by Band, not here.
 
 ## Data
 

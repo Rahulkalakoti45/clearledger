@@ -3,12 +3,14 @@
 clearledger generate            write the synthetic world to data/synthetic/world.json
 clearledger eval [--memory M]   replay 90 days under three agents, write eval/results/
 clearledger redteam             attack the agent, write eval/results/redteam.json
+clearledger user add priya      let a person sign in (also: user remove, user list)
 clearledger serve               start the web workbench on :8000
 """
 
 from __future__ import annotations
 
 import argparse
+import getpass
 import logging
 import os
 import sys
@@ -20,6 +22,7 @@ from clearledger.config import Settings, build_memory
 from clearledger.data.generator import generate_world
 from clearledger.eval.redteam import render_redteam, run_redteam, save_redteam
 from clearledger.eval.replay import RESULTS_DIR, render_summary, run_mode, save_reports
+from clearledger.users import UserFile, UsersError
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -61,6 +64,12 @@ def _parser() -> argparse.ArgumentParser:
     red = sub.add_parser("redteam", help="attack the agent and measure what gets through")
     red.add_argument("--seed", type=int, default=None)
     red.add_argument("--out", type=Path, default=RESULTS_DIR)
+    usr = sub.add_parser("user", help="manage who may sign in")
+    usr.add_argument("action", choices=["add", "remove", "list"])
+    usr.add_argument("login", nargs="?")
+    usr.add_argument("--name", help="full name, used to sign decisions")
+    usr.add_argument("--admin", action="store_true", help="may also wipe the memory")
+    usr.add_argument("--file", type=Path, default=None, help="default: CLEARLEDGER_USERS")
     srv = sub.add_parser("serve", help="run the web workbench")
     srv.add_argument("--port", type=int, default=8000)
     srv.add_argument(
@@ -103,19 +112,49 @@ def _redteam(args: argparse.Namespace, settings: Settings) -> None:
     print(f"results: {save_redteam(results, args.out)}")
 
 
+def _user(args: argparse.Namespace, settings: Settings) -> None:
+    people = UserFile(args.file or settings.users_file or ROOT / "users.json")
+    try:
+        if args.action == "list":
+            for user in people.all().values():
+                print(f"{user.login:<16} {user.name}{'  (administrator)' if user.admin else ''}")
+            return
+        if not args.login:
+            raise UsersError("which login? For example: clearledger user add priya")
+        if args.action == "remove":
+            print("removed" if people.remove(args.login) else "there is no such login")
+            return
+        name = args.name or input("Full name: ")
+        password = getpass.getpass("Password (not shown): ")
+        if password != getpass.getpass("Again: "):
+            raise UsersError("the two passwords differ")
+        user = people.add(args.login, name, password, admin=args.admin)
+        print(f"{user.name} can now sign in as {user.login!r}.")
+        if settings.users_file is None:
+            print(f"To switch sign-in on, add to .env: CLEARLEDGER_USERS={people.path}")
+    except (UsersError, OSError) as err:
+        raise SystemExit(f"error: {err}") from err
+
+
 def _serve(args: argparse.Namespace, _settings: Settings) -> None:
     import uvicorn  # only this command needs a web server
 
     uvicorn.run("clearledger.api.app:app", host=args.host, port=args.port)
 
 
-COMMANDS = {"generate": _generate, "eval": _eval, "redteam": _redteam, "serve": _serve}
+COMMANDS = {
+    "generate": _generate,
+    "eval": _eval,
+    "redteam": _redteam,
+    "user": _user,
+    "serve": _serve,
+}
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
-    if args.cmd == "serve":
+    if args.cmd in ("serve", "user"):
         load_env_file(ROOT / ".env")
     COMMANDS[args.cmd](args, Settings.from_env())
     return 0

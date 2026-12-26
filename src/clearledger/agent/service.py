@@ -151,7 +151,7 @@ class ApAgent:
         note: str,
         on: date,
     ) -> None:
-        exc_case.final, exc_case.resolved_by, exc_case.note = resolution, by, note
+        exc_case.decide(resolution, by, note)
         self.books.set_void(case.invoice.id, case.refused)
         record = case.record_of(exc_case, on)
         try:
@@ -173,8 +173,7 @@ class ApAgent:
         # Only now that memory holds the lesson: a failed write leaves the case reportable.
         case.fraud_reported_by = by
         for exc_case in case.exceptions:
-            exc_case.final, exc_case.resolved_by = Resolution.BLOCK, by
-            exc_case.note = "Confirmed fraud"
+            exc_case.decide(Resolution.BLOCK, by, "Confirmed fraud")
         self.books.set_void(case.invoice.id, True)
         return antibodies
 

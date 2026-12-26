@@ -49,7 +49,7 @@ function draw() {
     ? explanation(S.attempts.find((a) => a.explanation && a.id !== latest)) + kinds.map((k) => {
         const a = S.antibodies.find((x) => x.signal === k);
         return `<div class="antibody"><b>${SIGNAL[k][0]}</b>${SIGNAL[k][1]} <span class="muted">Learned from ${esc(a.invoice_number)}, ${esc(a.vendor_name)}.</span></div>`;
-      }).join("") + `<button id="vaccinate">Teach this to the workbench agent</button><p class="muted small" id="vaccinated"></p>`
+      }).join("") + `<button id="vaccinate" class="admin-only">Teach this to the workbench agent</button><p class="muted small" id="vaccinated"></p>`
     : `<p class="muted">Nothing yet.</p>`;
   if ($("#vaccinate")) $("#vaccinate").onclick = vaccinate;
   $("#log").innerHTML = S.attempts.length
@@ -160,5 +160,5 @@ const attack = () => run(async () => {
 $("#plan").onsubmit = (ev) => { ev.preventDefault(); attack(); };
 $("#reset").onclick = () => run(async () => { S = await api("/api/heist/reset", {}); latest = null; round += 1; failed.clear(); for (const id in words) delete words[id]; }, "Clearing the arena's memory…");
 
-api("/api/heist").then((s) => { S = s; drawTricks(); draw(); drawBenchmark(s.benchmark); $("#go").disabled = $("#reset").disabled = false; })
+ensureSignedIn().then(() => api("/api/heist")).then((s) => { S = s; drawTricks(); draw(); drawBenchmark(s.benchmark); $("#go").disabled = $("#reset").disabled = false; })
   .catch((err) => { $("#result").textContent = "Could not reach the server: " + err.message; });

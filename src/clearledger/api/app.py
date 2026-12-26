@@ -15,7 +15,6 @@ import threading
 
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
-from fastapi.staticfiles import StaticFiles
 
 from clearledger.api import auth, cases, documents, heist, pages
 from clearledger.api.errors import invalid_request
@@ -49,7 +48,7 @@ app.include_router(auth.router)
 app.include_router(pages.router)
 for module in (cases, documents, heist):
     app.include_router(module.router, dependencies=[auth.members_only])
-app.mount("/static", StaticFiles(directory=pages.WEB_DIR), name="static")
+app.mount("/static", pages.PageFiles(directory=pages.WEB_DIR), name="static")
 
 
 @app.get("/api/eval")

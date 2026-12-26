@@ -5,7 +5,8 @@ gets the file and nothing else: no API keys in its environment, a memory limit, 
 after which it and everything it started are killed. The worst a hostile file can do is stop
 its own reading.
 
-    python -m clearledger.data.reader < invoice.pdf      -> one line of JSON
+    python -m clearledger.data.reader < invoice.pdf          -> one line of JSON
+    python -m clearledger.data.reader tables < orders.xlsx   -> the same, with rows
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ import threading
 from clearledger.data import ocr
 from clearledger.data.ocr import Scan, ScanError
 from clearledger.data.pdf import pdf_to_text
+from clearledger.data.tables import Rows, TableError, read_workbook
 
 COMMAND = [sys.executable, "-m", "clearledger.data.reader"]
 DEADLINE_S = 100
@@ -40,28 +42,41 @@ class ReaderBusy(ScanError):
 
 def read(data: bytes) -> str | Scan:
     """Text for a PDF that has some; otherwise what could be read from its pictures."""
+    answer = _in_turn(data)
+    if "confidence" in answer:
+        return Scan(answer["text"], answer["confidence"])
+    return answer["text"]
+
+
+def read_tables(data: bytes) -> list[tuple[str, Rows]]:
+    """The visible sheets of an Excel workbook."""
+    return [
+        (name, [(n, cells) for n, cells in rows])
+        for name, rows in _in_turn(data, "tables")["sheets"]
+    ]
+
+
+def _in_turn(data: bytes, *how: str) -> dict:
     if not _queue.acquire(blocking=False):
         raise ReaderBusy(BUSY)
     try:
         if not _turn.acquire(timeout=WAIT_S):
             raise ReaderBusy(BUSY)
         try:
-            answer = _run(data)
+            answer = _run(data, *how)
         finally:
             _turn.release()
     finally:
         _queue.release()
     if "error" in answer:
         raise ScanError(answer["error"])
-    if "confidence" in answer:
-        return Scan(answer["text"], answer["confidence"])
-    return answer["text"]
+    return answer
 
 
-def _run(data: bytes) -> dict:
+def _run(data: bytes, *how: str) -> dict:
     env = {k: os.environ[k] for k in PASS_ON if k in os.environ}  # no keys, no settings
     process = subprocess.Popen(  # noqa: S603 - our own module, no user input in the command
-        COMMAND,
+        [*COMMAND, *how],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
@@ -88,8 +103,10 @@ def _limit_memory() -> None:
         resource.setrlimit(resource.RLIMIT_AS, (MEMORY_BYTES, MEMORY_BYTES))
 
 
-def _answer(data: bytes) -> dict:
+def _answer(data: bytes, how: str = "") -> dict:
     try:
+        if how == "tables":
+            return {"sheets": read_workbook(data)}
         if ocr.is_image(data):
             scan = ocr.read_image(data)
         else:
@@ -98,7 +115,7 @@ def _answer(data: bytes) -> dict:
                 return {"text": text}
             scan = ocr.read_scanned_pdf(data)
         return {"text": scan.text, "confidence": scan.confidence}
-    except ScanError as err:
+    except (ScanError, TableError) as err:
         return {"error": str(err)}
     except Exception:  # parsers raise anything at all on damaged files
         return {"error": "This file is damaged or of a kind that cannot be read."}
@@ -106,4 +123,4 @@ def _answer(data: bytes) -> dict:
 
 if __name__ == "__main__":
     _limit_memory()
-    json.dump(_answer(sys.stdin.buffer.read()), sys.stdout)
+    json.dump(_answer(sys.stdin.buffer.read(), *sys.argv[1:2]), sys.stdout)

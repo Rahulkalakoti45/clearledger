@@ -36,7 +36,8 @@ class Workbench:
             if settings.groq_api_key
             else None
         )
-        self.sim = self._new_sim(settings.memory_backend)
+        self.demo_world = self.world
+        self.sim = self._new_sim(self.world, settings.memory_backend)
         self.band: BandBridge | None = None
         if settings.band_api_key:
             self.band = BandBridge(
@@ -60,16 +61,33 @@ class Workbench:
         if self.band and case.status is CaseStatus.NEEDS_REVIEW:
             self.band.later(self.band.escalate, case)
 
-    def _new_sim(self, backend: str) -> Simulation:
+    @property
+    def own(self) -> bool:
+        """A company's own data is on the desk, not the demo's."""
+        return self.world is not self.demo_world
+
+    def _new_sim(self, world: World, backend: str) -> Simulation:
         memory = build_memory(self.settings, backend)
         memory.reset()
         return Simulation(
-            self.world, memory, fetch_beliefs=memory.name == "hindsight", reader=self._read_document
+            world, memory, fetch_beliefs=memory.name == "hindsight", reader=self._read_document
         )
 
     def reset(self, backend: str | None) -> None:
+        """Back to day 1 of the demo. A company's own data goes, with all that was learned."""
+        self._start(self.demo_world, backend or self.sim.memory.name)
+
+    def open_company(self, world: World) -> None:
+        if self.own:
+            self.sim.restock(world)
+            self.world = world
+        else:
+            self._start(world, self.sim.memory.name)
+
+    def _start(self, world: World, backend: str) -> None:
         old = self.sim.memory
-        self.sim = self._new_sim(backend or old.name)
+        self.sim = self._new_sim(world, backend)
+        self.world = world
         old.close()
         if self.band:
             self.band.later(self.band.restarted)

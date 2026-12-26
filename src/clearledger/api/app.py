@@ -4,6 +4,7 @@ Run: `clearledger serve` (or `uvicorn --factory clearledger.api.app:create_app`)
 
   cases.py       the workbench: step, decide, ask       workbench.py  its state
   documents.py   sample PDFs and uploads                schemas.py    request bodies
+  company.py     a company's own vendors and orders
   heist.py       Rob the Agent                          views.py      JSON for the UI
   pages.py       HTML and icons                         security.py   what guards all of it
   status.py      health and measured results            auth.py       personal sign-in
@@ -14,7 +15,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 
-from clearledger.api import auth, cases, documents, heist, pages, status
+from clearledger.api import auth, cases, company, documents, heist, pages, status
 from clearledger.api.errors import invalid_request
 from clearledger.api.security import SecurityMiddleware
 from clearledger.api.workbench import BenchHost
@@ -34,7 +35,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.heist = heist.ArenaHost(settings)
     for module in (auth, pages, status):
         app.include_router(module.router)
-    for module in (cases, documents, heist):
+    for module in (cases, company, documents, heist):
         app.include_router(module.router, dependencies=[auth.members_only])
     app.mount("/static", pages.PageFiles(directory=pages.WEB_DIR), name="static")
     return app

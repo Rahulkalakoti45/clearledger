@@ -36,6 +36,8 @@ def state(wb: Bench) -> dict:
         "llm": wb.settings.groq_model if wb.extractor else None,
         "band": wb.band.snapshot() if wb.band else None,
         "today": cases[-1].invoice.invoice_date.isoformat() if cases else None,
+        "company": wb.own,
+        "own_data": wb.settings.own_data,
         "start": wb.world.start.isoformat(),
         "processed": wb.sim.cursor,
         "total": len(wb.world.invoices),

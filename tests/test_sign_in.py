@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import stat
 
@@ -13,6 +14,7 @@ from fastapi.testclient import TestClient
 from clearledger.api import auth as auth_module
 from clearledger.api.app import create_app
 from clearledger.cli import main
+from clearledger.data.company_template import template
 from clearledger.users import UserFile, UsersError
 
 CLERK, ADMIN = ("asha", "clerk-pass-word"), ("bala", "admin-pass-word")
@@ -213,3 +215,12 @@ def test_made_up_logins_do_not_fill_the_memory(people, monkeypatch):
 def test_a_broken_users_file_stops_the_start(tmp_path):
     with pytest.raises(UsersError):
         create_app(offline(users_file=tmp_path / "missing.json"))
+
+
+def test_only_an_administrator_loads_the_companys_data(site):
+    file = {"name": "company.xlsx", "content": base64.b64encode(template()).decode()}
+    assert site().post("/api/company", json={"files": [file]}).status_code == 401
+    assert site(CLERK).post("/api/company", json={"files": [file]}).status_code == 403
+    admin = site(ADMIN)
+    assert admin.post("/api/company", json={"files": [file]}).json()["vendors"] == 2
+    assert admin.get("/api/state").json()["company"]

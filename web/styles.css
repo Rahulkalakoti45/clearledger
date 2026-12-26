@@ -46,6 +46,8 @@ td.bad { color: var(--red); font-weight: 650; }
 .menu-items label { font-size: 13px; color: var(--muted); }
 .menu-items hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 2px 0; }
 .signed-in .demo-only, .clerk-only .admin-only { display: none !important; }
+/* A company's own desk has no mailroom of made-up bills. */
+.own-company .demo-only, .own-company .mailroom, body:not(.own-company) .own-only { display: none !important; }
 
 /* ---------- figures and progress ---------- */
 .kpis { display: flex; flex-wrap: wrap; gap: 8px 44px; padding: 22px 24px 4px; }
@@ -216,6 +218,14 @@ pre.doc { background: var(--raise); padding: 14px; font: 12px/1.5 var(--typed); 
 .samples li a:first-child b { color: var(--ink); font-size: 14px; }
 .samples a.tamper { color: var(--red); white-space: nowrap; }
 .hint { color: var(--muted); white-space: nowrap; } .hint.has { color: var(--amber); font-weight: 600; }
+
+/* a company's own data */
+#company p { line-height: 1.55; }
+#company a { color: var(--accent); font-weight: 600; }
+#company .drop { margin: 18px 0; }
+#co-error { white-space: pre-line; }
+#co-done h3 { font-size: 20px; }
+#co-done .primary { margin-top: 18px; padding: 12px 18px; }
 
 /* checking a photo */
 #reading h3 { font-size: 20px; margin-top: 18px; }

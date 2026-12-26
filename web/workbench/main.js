@@ -26,9 +26,11 @@ for (const t of document.querySelectorAll(".tabs button")) {
 }
 
 $("#btn-next").onclick = $("#empty-next").onclick = () => step(1, false);
+$("#empty-upload").onclick = openUpload;
 $("#btn-ff").onclick = () => step(28, true);
 $("#btn-reset").onclick = async () => {
-  if (!confirm(`Start over with "${$("#sel-memory").value}" memory? This wipes the memory bank.`)) return;
+  if (!confirm(state.company ? "Go back to the demo? Your company's data, its bills and everything the agent learned are deleted."
+    : `Start over with "${$("#sel-memory").value}" memory? This wipes the memory bank.`)) return;
   busy(true);
   try { await api("/api/reset", { memory: $("#sel-memory").value }); location.reload(); }
   catch (err) { alert(err.message); } finally { busy(false); }
@@ -59,7 +61,9 @@ ensureSignedIn()
   .then(refresh)
   .then(() => {
     // "Memory is empty" is only true on day 1. After a reload, go back to work in progress.
-    const wantsStory = new URLSearchParams(location.search).has("story") && !me;
+    const query = new URLSearchParams(location.search);
+    const wantsStory = query.has("story") && !me && !state.company;
+    if (query.has("upload")) { history.replaceState(null, "", "/app"); openUpload(); }
     const open = state.cases.find((c) => c.status === "NEEDS_REVIEW") || state.cases[0];
     if (open && !wantsStory) return openCase(open.invoice_id);
     $("#case .empty").classList.remove("unknown");

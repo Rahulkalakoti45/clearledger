@@ -26,7 +26,7 @@
     <span class="chip" id="chip-band" hidden></span>
     <span class="chip" id="who" hidden><span></span><button type="button">Sign out</button></span>
     <div class="actions">
-      <button id="btn-next" class="primary"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M5 3l6 5-6 5z" fill="currentColor"/></svg>Next invoice</button>
+      <button id="btn-next" class="primary mailroom"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M5 3l6 5-6 5z" fill="currentColor"/></svg>Next invoice</button>
       <button id="btn-ff" class="icon demo-only" title="Skip ahead 2 weeks (a senior clerk answers anything the agent asks)" aria-label="Skip ahead 2 weeks"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 3l6 5-6 5zM8 3l6 5-6 5z" fill="currentColor"/></svg></button>
       <a class="rob-link" href="/heist">Rob the agent</a>
       <button id="btn-upload" class="upload-btn"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M8 11V2M4.5 5.5L8 2l3.5 3.5M2.5 10.5v3h11v-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Upload invoice</button>
@@ -34,6 +34,7 @@
         <summary aria-label="More options">More</summary>
         <div class="menu-items">
           <button id="btn-story" class="story-btn demo-only"><svg viewBox="0 0 16 16" width="13" height="13"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.5 5.3l4 2.7-4 2.7z" fill="currentColor"/></svg>60-second story</button>
+          <button id="btn-company" class="admin-only">Use my company's data</button>
           <hr class="demo-only" />
           <label for="sel-memory" class="admin-only">Memory for a fresh start</label>
           <select id="sel-memory" class="admin-only">
@@ -69,11 +70,13 @@
       <div class="empty unknown">
         <div>
           <p class="eyebrow">Day 1. Memory is empty.</p>
-          <h2>Watch the agent learn.</h2>
+          <h2 class="mailroom">Watch the agent learn.</h2>
+          <h2 class="own-only">Your data is in. Now a bill.</h2>
           <p>It starts knowing nothing. Every decision you make teaches it.</p>
           <div class="empty-cta">
             <button class="primary demo-only" id="empty-story">Watch the 60-second story</button>
-            <button id="empty-next">Process the first invoice</button>
+            <button id="empty-next" class="mailroom">Process the first invoice</button>
+            <button id="empty-upload" class="primary own-only">Drop the first bill</button>
           </div>
         </div>
         <div class="empty-desk" aria-hidden="true">
@@ -116,9 +119,32 @@
       </ol>
       <p class="up-error hidden" id="up-error"></p>
       <div id="reading" hidden></div>
-      <div class="samples" id="samples-box">
+      <div class="samples mailroom" id="samples-box">
         <div class="samples-head"><b>No invoice handy?</b><span class="muted">Download one from the mailroom, edit it if you like (raise a rate, add freight), and drop it back.</span></div>
         <ul id="samples"></ul>
+      </div>
+    </div>
+  </div>
+  <div id="company" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="co-title">
+    <div class="modal-card">
+      <button class="modal-x" aria-label="Close">×</button>
+      <h2 id="co-title">Use your company's data</h2>
+      <div id="co-allowed">
+        <p id="co-first">Three lists in one Excel file: your <b>vendors</b>, your <b>orders</b> and, if you have them, your <b>contracts</b>. CSV files work too.</p>
+        <p id="co-again">Drop a newer file to add orders, vendors or contracts. Your bills and everything the agent learned stay.</p>
+        <p><a href="/api/company/template.xlsx" download>Download the example file</a> and replace its rows with yours.</p>
+        <label class="drop" id="co-drop">
+          <input type="file" id="co-file" accept=".xlsx,.csv" multiple hidden />
+          <b>Drop your Excel or CSV files here</b><span class="muted">or click to choose</span>
+        </label>
+        <p class="up-error hidden" id="co-error" role="alert"></p>
+        <div id="co-done" class="hidden"></div>
+        <p class="muted" id="co-where"></p>
+      </div>
+      <div id="co-shared">
+        <p>Everyone who visits this demo sees the same desk, so real company data can't be loaded here.</p>
+        <p>Run ClearLedger on your own computer, or on a site with sign-in, and this window takes your vendors, orders and contracts from Excel.</p>
+        <p><a href="/api/company/template.xlsx" download>See the example file</a></p>
       </div>
     </div>
   </div>
@@ -151,6 +177,7 @@
   <script src="/static/workbench/case.js"></script>
   <script src="/static/workbench/upload.js"></script>
   <script src="/static/workbench/scan.js"></script>
+  <script src="/static/workbench/company.js"></script>
   <script src="/static/workbench/dossier.js"></script>
   <script src="/static/workbench/story.js"></script>
   <script src="/static/workbench/main.js"></script>

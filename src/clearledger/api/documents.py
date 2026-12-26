@@ -112,7 +112,7 @@ def _needs_reader(body: bytes) -> bool:
 def _form_for_new_layout(wb: Workbench, text: str, err: ExtractionError) -> dict:
     """Clear text we cannot parse, but about one of our orders: let a person complete it."""
     form = read_form(ocr.Scan(text, dict.fromkeys(text.split(), 100.0)), wb.sim.books)
-    if "po_number" in form["doubts"]:  # nothing ties it to us
+    if "po_number" in form["doubts"] and not wb.own:  # nothing ties it to us
         raise HTTPException(422, f"needs manual entry: {err}") from err
     return {"reading": form}
 

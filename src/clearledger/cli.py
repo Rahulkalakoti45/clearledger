@@ -14,6 +14,7 @@ import getpass
 import logging
 import os
 import sys
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
@@ -141,6 +142,8 @@ def _serve(args: argparse.Namespace, settings: Settings) -> None:
 
     from clearledger.api.app import create_app
 
+    if args.host in ("127.0.0.1", "localhost", "::1"):  # only this computer can open it
+        settings = replace(settings, own_data=True)
     uvicorn.run(create_app(settings), host=args.host, port=args.port)
 
 

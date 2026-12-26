@@ -8,7 +8,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field
 
 from clearledger.domain.books import Books
-from clearledger.domain.models import Invoice, LineItem
+from clearledger.domain.models import Invoice, LineItem, same_text
 
 
 class ExtractionError(RuntimeError):
@@ -60,10 +60,10 @@ def draft_to_invoice(draft: InvoiceDraft, books: Books, invoice_id: str) -> Invo
     if vendor is None:
         raise ExtractionError(f"unknown vendor {draft.vendor_name} / {draft.vendor_gstin}")
     po = books.purchase_orders.get(draft.po_number)
-    by_desc = {li.description.lower(): li.sku for li in (po.lines if po else [])}
+    by_desc = {same_text(li.description): li.sku for li in (po.lines if po else [])}
     lines = [
         LineItem(
-            sku=by_desc.get(dl.description.lower(), dl.description[:20].upper()),
+            sku=by_desc.get(same_text(dl.description), dl.description[:20].upper()),
             description=dl.description,
             hsn=dl.hsn,
             qty=dl.qty,

@@ -27,6 +27,7 @@ class Settings:
     band_human_id: str | None = None
     access_code: str | None = field(default=None, repr=False)
     users_file: Path | None = None  # personal sign-in, if set
+    own_data: bool = False  # may company data be loaded without sign-in? Never on a shared site
 
     def __post_init__(self) -> None:
         # Guessing is not slowed down (that would let a stranger lock everyone out), so the
@@ -51,6 +52,7 @@ class Settings:
             band_human_id=os.getenv("BAND_HUMAN_ID") or None,
             access_code=os.getenv("CLEARLEDGER_ACCESS_CODE") or None,
             users_file=Path(users) if (users := os.getenv("CLEARLEDGER_USERS")) else None,
+            own_data=os.getenv("CLEARLEDGER_OWN_DATA", "").lower() in ("1", "true", "yes", "on"),
         )
 
 

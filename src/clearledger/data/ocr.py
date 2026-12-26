@@ -75,9 +75,17 @@ def _open(data: bytes) -> Image.Image:
         if picture.width * picture.height > MAX_PIXELS:
             raise ScanError("This picture is too large. Please send a smaller one.")
         # Phones store "rotate me" instead of rotating.
-        return ImageOps.exif_transpose(picture).convert("L")
+        return _on_white(ImageOps.exif_transpose(picture)).convert("L")
     except (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError) as err:
         raise ScanError("This picture is damaged or not a JPEG, PNG or WebP.") from err
+
+
+def _on_white(picture: Image.Image) -> Image.Image:
+    """A see-through background would otherwise turn black, and black print with it."""
+    if not picture.has_transparency_data:
+        return picture
+    layer = picture.convert("RGBA")
+    return Image.alpha_composite(Image.new("RGBA", layer.size, "white"), layer)
 
 
 def _read(image: Image.Image) -> Scan:
@@ -147,15 +155,32 @@ def without_rules(ink: Image.Image, length: int = 64) -> Image.Image:
     """Remove the lines of printed tables, which are otherwise read as 1, | or part of a letter.
 
     A stretch this long that is ink from end to end is a line: no character is that tall or wide.
+    Thick ones stay. They are coloured bars, often with white print on them.
     """
-    for size in (
-        (ink.width, max(1, ink.height // length)),
-        (max(1, ink.width // length), ink.height),
+    for size, across in (
+        ((ink.width, max(1, ink.height // length)), (1, 0)),  # upright lines
+        ((max(1, ink.width // length), ink.height), (0, 1)),  # level lines
     ):
         filled = ink.resize(size, Image.Resampling.BOX).point(lambda v: 255 if v > 190 else 0)
-        lines = filled.resize(ink.size, Image.Resampling.NEAREST)
-        ink = ImageChops.subtract(ink, lines.filter(ImageFilter.MaxFilter(3)))
+        thin = ImageChops.subtract(filled, _thick(filled, across))
+        thin = _spread(thin, across, range(-1, 2))  # the soft edges of the line
+        ink = ImageChops.subtract(ink, thin.resize(ink.size, Image.Resampling.NEAREST))
     return ink
+
+
+def _thick(mask: Image.Image, across: tuple[int, int], least: int = 9) -> Image.Image:
+    """Only what is at least this many points thick."""
+    core = mask
+    for k in range(1, least):
+        core = ImageChops.darker(core, ImageChops.offset(mask, -k * across[0], -k * across[1]))
+    return _spread(core, across, range(least))
+
+
+def _spread(mask: Image.Image, across: tuple[int, int], steps: range) -> Image.Image:
+    wide = mask
+    for k in steps:
+        wide = ImageChops.lighter(wide, ImageChops.offset(mask, k * across[0], k * across[1]))
+    return wide
 
 
 def straighten(ink: Image.Image, limit: float = 8.0) -> Image.Image:

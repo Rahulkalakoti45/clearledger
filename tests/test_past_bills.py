@@ -69,6 +69,7 @@ def test_it_learns_a_habit_from_what_people_decided():
     r = report(*HABIT)
     assert (r["problems"], r["alone"], r["alone_same"], r["asked"]) == (6, 3, 3, 3)
     assert r["halves"] == [{"problems": 3, "alone": 0}, {"problems": 3, "alone": 3}]
+    assert r["lessons"] == 6
     assert r["few"]  # six problems prove nothing, and the page says so
 
 

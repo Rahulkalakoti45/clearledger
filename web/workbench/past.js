@@ -1,6 +1,7 @@
 // The report on bills the company has already dealt with: what would the agent have done?
 
 let pastFiles = null;  // sent again if the person wants to start with what was learned
+let pastLessons = 0;
 
 const DID = { APPROVE: "paid", HOLD: "held", DISPUTE: "disputed", BLOCK: "blocked" };
 const WOULD = { APPROVE: "pay", HOLD: "hold", DISPUTE: "dispute", BLOCK: "block" };
@@ -9,6 +10,7 @@ const many = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 function showPast(answer, files) {
   pastFiles = files;
+  pastLessons = answer.report.lessons;
   $("#past-report").innerHTML = pastHtml(answer);
   $("#past-error").classList.add("hidden");
   $("#past").classList.remove("hidden");
@@ -73,7 +75,9 @@ async function startWithPast() {
   if (!state.company && state.processed && !confirm("This clears the demo and what it has learned. Continue?")) return;
   const button = $("#past-start");
   button.disabled = true;
-  button.textContent = "Learning from your past decisions…";
+  // Hindsight takes in about 100 decisions a minute.
+  const minutes = Math.ceil(pastLessons / 100);
+  button.textContent = `Learning from ${many(pastLessons, "decision")}…${state.memory === "hindsight" ? ` about ${many(minutes, "minute")}` : ""}`;
   try {
     await api("/api/company", { files: pastFiles, keep: true });
     location.href = "/app?upload";

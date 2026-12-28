@@ -41,6 +41,7 @@ def report_view(result: PastResult) -> dict:
         "unseen": [_bill(bill) for bill in result.unseen[:MOST_ROWS]],
         "unseen_count": len(result.unseen),
         "unclear": len(result.unclear),
+        "lessons": len(result.lessons),
     }
 
 

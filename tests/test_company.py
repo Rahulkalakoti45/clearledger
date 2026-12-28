@@ -103,9 +103,9 @@ def test_the_example_file_loads_as_it_is():
     sheets = [Table(name, rows) for name, rows in reader.read_tables(template())]
     world = read_company(sheets).world
     assert [v.name for v in world.vendors] == ["Example Packaging", "Example Oils"]
-    assert [len(po.lines) for po in world.purchase_orders] == [2, 1]
+    assert [len(po.lines) for po in world.purchase_orders] == [2, 1, 2, 1]
     assert world.contracts[0].unit_prices == {"Carton box": 40.0, "Label roll": 250.0}
-    assert world.purchase_orders[0].issued_on == date(2026, 12, 1)
+    assert world.purchase_orders[2].issued_on == date(2026, 12, 1)
 
 
 def test_other_headings_day_first_dates_and_percent_signs_are_understood():
@@ -363,6 +363,7 @@ def test_formulas_and_hidden_sheets_do_not_slip_through():
     book = load_workbook(io.BytesIO(template()))
     book["Contracts"].sheet_state = "hidden"
     book["Orders"]["F2"] = "=1+1"  # never calculated, so there is no number to trust
+    book["Past bills"].sheet_state = "hidden"
     out = io.BytesIO()
     book.save(out)
     sheets = [Table(n, r) for n, r in reader.read_tables(out.getvalue())]

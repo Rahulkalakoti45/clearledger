@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, datetime, time
+from typing import Any
 
 from clearledger.domain.models import Contract, ExceptionType, Resolution, Vendor
 
@@ -89,6 +90,17 @@ class ResolutionRecord:
             "decided_by": self.decided_by,
             "note": self.note,
             "summary": self.summary,
+        }
+
+    def memory(self) -> dict[str, Any]:
+        """The decision as `MemoryStore.retain` takes it."""
+        return {
+            "content": self.content(),
+            "document_id": self.document_id,
+            "tags": self.tags(),
+            "metadata": self.metadata(),
+            "timestamp": end_of_day(self.decided_on),
+            "context": "Accounts payable exception resolution",
         }
 
     @classmethod

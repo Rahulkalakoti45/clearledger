@@ -14,6 +14,7 @@ from clearledger.data.documents import render_invoice_text
 from clearledger.data.generator import generate_world
 from clearledger.data.world import World
 from clearledger.domain.models import Invoice, Resolution
+from clearledger.eval.past_bills import PastResult
 from clearledger.integrations.band import BandBridge
 from clearledger.integrations.band_client import BandClient
 from clearledger.llm.draft import ExtractionError, draft_to_invoice
@@ -77,16 +78,21 @@ class Workbench:
         """Back to day 1 of the demo. A company's own data goes, with all that was learned."""
         self._start(self.demo_world, backend or self.sim.memory.name)
 
-    def open_company(self, world: World) -> None:
+    def open_company(self, world: World, past: PastResult | None = None) -> None:
         if self.own:
             self.sim.restock(world)
             self.world = world
+            if past:
+                self.sim.start_with(past.bills, past.lessons)
         else:
-            self._start(world, self.sim.memory.name)
+            self._start(world, self.sim.memory.name, past)
 
-    def _start(self, world: World, backend: str) -> None:
+    def _start(self, world: World, backend: str, past: PastResult | None = None) -> None:
         old = self.sim.memory
-        self.sim = self._new_sim(world, backend)
+        sim = self._new_sim(world, backend)
+        if past:
+            sim.start_with(past.bills, past.lessons)
+        self.sim = sim
         self.world = world
         old.close()
         if self.band:

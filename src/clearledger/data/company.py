@@ -1,4 +1,4 @@
-"""A company's own vendors, orders and contracts, read from its tables.
+"""A company's own vendors, orders, contracts and past bills, read from its tables.
 
 Strict on purpose: a wrong rate here would make wrong decisions later. Every problem is
 reported with its sheet and row, and nothing is loaded until there are none.
@@ -11,6 +11,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, datetime
 
+from clearledger.data.past_bills import PastBill, read_past_bills
 from clearledger.data.tables import Table
 from clearledger.data.world import World
 from clearledger.domain.books import GST_RATES
@@ -39,6 +40,7 @@ class Column:
 
 VENDOR = Column("vendor", "Vendor", ("Vendor name", "Supplier", "Supplier name", "Party name"))
 ITEM = Column("item", "Item", ("Item name", "Description", "Stock item", "Product", "Particulars"))
+PAST_BILLS = "Past bills"
 SHEETS: dict[str, tuple[Column, ...]] = {
     "Vendors": (
         VENDOR,
@@ -68,6 +70,21 @@ SHEETS: dict[str, tuple[Column, ...]] = {
             required=False,
         ),
     ),
+    PAST_BILLS: (
+        Column("bill", "Bill number", ("Bill no", "Invoice number", "Invoice no")),
+        VENDOR,
+        Column("date", "Bill date", ("Invoice date", "Date")),
+        Column("order", "Order number", ("PO number", "PO No", "Order No"), required=False),
+        ITEM,
+        Column("qty", "Quantity", ("Qty", "Billed quantity")),
+        Column("rate", "Rate", ("Price", "Unit price", "Unit rate")),
+        Column("gst", "GST %", ("GST", "GST rate", "Tax %", "Tax rate"), required=False),
+        Column("delivery", "Delivery charge", ("Freight", "Delivery", "Transport"), required=False),
+        Column("gstin", "GSTIN on bill", ("GSTIN", "GST number"), required=False),
+        Column("decision", "Decision", ("Status", "What was done")),
+        Column("reason", "Reason", ("Remarks", "Note", "Notes"), required=False),
+        Column("by", "Decided by", ("Approved by", "Person"), required=False),
+    ),
 }
 
 
@@ -82,6 +99,7 @@ class CompanyDataError(ValueError):
 @dataclass
 class Company:
     world: World
+    past: list[PastBill] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
 
 
@@ -97,7 +115,8 @@ def read_company(tables: list[Table], known: World | None = None) -> Company:
         problems += [
             f"There is no {name[:-1].lower()} list. {_needs(name)}"
             for name in ("Vendors", "Orders")
-            if not sheets[name]
+            # Past bills can be tested without orders; new ones need them.
+            if not sheets[name] and not (name == "Orders" and sheets[PAST_BILLS])
         ]
         _stop_on(problems)
 
@@ -105,6 +124,7 @@ def read_company(tables: list[Table], known: World | None = None) -> Company:
     find, items = VendorFinder(vendors), Items(known)
     orders, receipts, counted = _orders(sheets["Orders"], find, items, known)
     contracts = _contracts(sheets["Contracts"], find, items, known)
+    past = read_past_bills(sheets[PAST_BILLS], find, items, vendors, orders)
     _stop_on(problems)
 
     world = World(
@@ -115,7 +135,7 @@ def read_company(tables: list[Table], known: World | None = None) -> Company:
         invoices=[],
         start=min((po.issued_on for po in orders), default=date.today()),
     )
-    return Company(world, _notes(world, counted or not sheets["Orders"]))
+    return Company(world, past, _notes(world, counted or not sheets["Orders"], past))
 
 
 def _stop_on(problems: list[str]) -> None:
@@ -127,12 +147,13 @@ def _needs(name: str) -> str:
     return "It needs: " + ", ".join(c.label for c in SHEETS[name] if c.required) + "."
 
 
-def _notes(world: World, counted: bool) -> list[str]:
+def _notes(world: World, counted: bool, past: list[PastBill]) -> list[str]:
     notes = []
     if not counted:
         notes.append("No received quantities given: bills are checked against what was ordered.")
-    ordered = {line.sku for po in world.purchase_orders for line in po.lines}
-    unused = sorted({name for c in world.contracts for name in c.unit_prices} - ordered)
+    known = {line.sku for po in world.purchase_orders for line in po.lines}
+    known |= {line.sku for bill in past for line in bill.invoice.lines}
+    unused = sorted({name for c in world.contracts for name in c.unit_prices} - known)
     if unused:
         names = ", ".join(unused[:3]) + (f" and {len(unused) - 3} more" if len(unused) > 3 else "")
         notes.append(f"In a contract but in no order (is the spelling the same?): {names}.")
@@ -171,6 +192,8 @@ def _rows_of(table: Table, problems: list[str]) -> list[tuple[str, Row]]:
         return [c.label for c in SHEETS[kind] if c.required and c.key not in fits[kind]]
 
     kind = min(SHEETS, key=lambda k: (len(missing(k)), -len(fits[k])))
+    if "bill" in fits[PAST_BILLS]:  # an incomplete bill list must not pass for an order list
+        kind = PAST_BILLS
     if missing(kind):
         if len(fits[kind]) >= 2:  # one of ours, incomplete; anything else is not for us
             problems.append(f"{table.name}: this column is missing: {', '.join(missing(kind))}.")
@@ -258,20 +281,24 @@ class Row:
             self.problem(f"{rate:g}% is not a GST rate.")
         return rate
 
+    def gstin(self) -> str:
+        value = self.text("gstin").upper().replace(" ", "")
+        if value and not GSTIN.fullmatch(value):
+            self.problem(f"GSTIN “{value}” does not look right. It has 15 letters and digits.")
+        return value
+
     def hsn(self) -> str:
         code = re.sub(r"\D", "", self.text("hsn"))
         return "0" + code if len(code) % 2 else code  # Excel drops the 0 of 0904
 
 
-# ---- the three lists ------------------------------------------------------------------------
+# ---- the lists ------------------------------------------------------------------------------
 def _vendors(rows: list[Row], known: World | None) -> list[Vendor]:
     vendors = {v.id: v for v in known.vendors} if known else {}
     seen: set[str] = set()
     for row in rows:
-        name, gstin = row.text("vendor"), row.text("gstin").upper().replace(" ", "")
-        if gstin and not GSTIN.fullmatch(gstin):
-            row.problem(f"GSTIN “{gstin}” does not look right. It has 15 letters and digits.")
-        elif gstin in seen:
+        name, gstin = row.text("vendor"), row.gstin()
+        if gstin in seen:
             row.problem(f"GSTIN {gstin} is in the list twice.")
         seen.add(gstin)
         # The id comes from the GSTIN, so what was learned stays with the vendor.

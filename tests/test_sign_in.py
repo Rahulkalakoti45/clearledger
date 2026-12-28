@@ -222,5 +222,6 @@ def test_only_an_administrator_loads_the_companys_data(site):
     assert site().post("/api/company", json={"files": [file]}).status_code == 401
     assert site(CLERK).post("/api/company", json={"files": [file]}).status_code == 403
     admin = site(ADMIN)
-    assert admin.post("/api/company", json={"files": [file]}).json()["vendors"] == 2
+    loaded = admin.post("/api/company", json={"files": [file], "keep": True})
+    assert loaded.json()["vendors"] == 2
     assert admin.get("/api/state").json()["company"]

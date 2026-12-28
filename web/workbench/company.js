@@ -39,13 +39,17 @@ const asBase64 = (file) => new Promise((done, fail) => {
 async function loadCompany(fileList) {
   const files = [...fileList];
   if (!files.length) return;
-  if (!state.company && state.processed && !confirm("This clears the demo and what it has learned. Continue?")) return;
   showCompanyResult("", "");
   $("#co-drop").classList.add("busy");
   try {
     if (files.reduce((sum, f) => sum + f.size, 0) > 3.5e6) throw new Error("These files are too large. The limit is 3.5 MB together.");
     const body = await Promise.all(files.map(async (f) => ({ name: f.name.slice(0, 200), content: await asBase64(f) })));
-    const r = await api("/api/company", { files: body });
+    let r = await api("/api/company", { files: body });
+    if (r.report) { closeCompany(); showPast(r, body); return; }
+    if (r.confirm) {
+      if (!confirm(r.confirm)) return;
+      r = await api("/api/company", { files: body, keep: true });
+    }
     const some = (n, word) => `<b>${n}</b> ${word}${n === 1 ? "" : "s"}`;
     showCompanyResult("", `<h3>Ready</h3><p>${some(r.vendors, "vendor")}, ${some(r.orders, "order")}, ${some(r.contracts, "contract")}.</p>
       ${r.notes.map((n) => `<p class="stale-note">${esc(n)}</p>`).join("")}

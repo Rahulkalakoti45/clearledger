@@ -15,12 +15,15 @@ from clearledger.agent.case import CaseFile
 from clearledger.agent.policy import Outcome, PolicyConfig
 from clearledger.agent.precedents import AnalysisConfig
 from clearledger.agent.service import ApAgent
+from clearledger.data.past_bills import PastBill
 from clearledger.data.world import World
 from clearledger.domain.errors import ForbiddenDecision
 from clearledger.domain.models import ExceptionType, Invoice, Resolution
 from clearledger.memory.base import MemoryStore
+from clearledger.memory.records import ResolutionRecord
 
 log = logging.getLogger(__name__)
+LESSONS_AT_ONCE = 25  # in one request to memory
 
 
 class IntakeError(ValueError):
@@ -48,11 +51,12 @@ class Simulation:
         self._learned_contracts: set[tuple[str, int]] = set()
         self._consumed: set[str] = set()  # queued invoices that arrived early by upload
         self._uploads = 0
+        self._history_ends = self.world.start
 
     @property
     def today(self) -> date:
         """The latest invoice date seen so far."""
-        return max((c.invoice.invoice_date for c in list(self.cases)), default=self.world.start)
+        return max([self._history_ends, *(c.invoice.invoice_date for c in list(self.cases))])
 
     @property
     def done(self) -> bool:
@@ -175,6 +179,19 @@ class Simulation:
         """Newer vendors, orders and contracts. Bills, decisions and memory stay."""
         self.world = world
         self.books.stock(world.vendors, world.contracts, world.purchase_orders, world.receipts)
+
+    def start_with(self, bills: list[PastBill], lessons: list[ResolutionRecord]) -> None:
+        """Begin with a company's own past: what was billed, and what was decided about it."""
+        if not bills:
+            return
+        items = [lesson.memory() for lesson in lessons]
+        for at in range(0, len(items), LESSONS_AT_ONCE):
+            self.memory.retain_many(items[at : at + LESSONS_AT_ONCE])
+        self._history_ends = max(self.today, *(bill.invoice.invoice_date for bill in bills))
+        self._learn_new_contracts(self._history_ends)
+        for bill in bills:
+            self.books.record_invoice(bill.invoice)
+            self.books.set_void(bill.invoice.id, bill.refused)
 
     def case(self, invoice_id: str) -> CaseFile:
         for case in self.cases:

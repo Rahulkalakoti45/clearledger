@@ -11,6 +11,8 @@ from datetime import datetime
 
 from clearledger.memory.base import MemoryHit, Reflection
 
+MOST_HITS = 200  # the newest; Hindsight returns a limited amount as well
+
 
 class LocalMemory:
     name = "local"
@@ -59,7 +61,7 @@ class LocalMemory:
             if wanted.issubset(hit.tags) and ts <= as_of and hit.type in types
         ]
         hits.sort(key=lambda pair: pair[1], reverse=True)
-        return [hit for hit, _ in hits]
+        return [hit for hit, _ in hits[:MOST_HITS]]
 
     def reflect(self, *, query: str, tags: list[str]) -> Reflection:
         hits = [h for h, _ in list(self._docs.values()) if set(tags).issubset(h.tags)]

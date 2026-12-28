@@ -57,12 +57,14 @@ class ApAgent:
         policy: PolicyConfig | None = None,
         *,
         fetch_beliefs: bool = False,
+        shadow: bool = False,
     ) -> None:
         self.memory = memory
         self.books = books
         self.analysis = analysis or AnalysisConfig()
         self.policy = policy or PolicyConfig()
         self.fetch_beliefs = fetch_beliefs
+        self.shadow = shadow  # only suggest: every decision is left to people
 
     # ---- perceive & decide ----------------------------------------------------------
     def process(self, invoice: Invoice, arrived: date | None = None) -> CaseFile:
@@ -84,7 +86,8 @@ class ApAgent:
             if newer and newer.version != version:
                 exc_case.decision = _not_by_old_terms(exc_case.decision, newer)
             decision = exc_case.decision
-            if decision.outcome is Outcome.AUTO_RESOLVED and decision.recommended:
+            alone = decision.outcome is Outcome.AUTO_RESOLVED and not self.shadow
+            if alone and decision.recommended:
                 self.resolve(
                     case,
                     exc_case,
@@ -164,14 +167,7 @@ class ApAgent:
         self.books.set_void(case.invoice.id, case.refused)
         record = case.record_of(exc_case, on)
         try:
-            self.memory.retain(
-                content=record.content(),
-                document_id=record.document_id,
-                tags=record.tags(),
-                metadata=record.metadata(),
-                timestamp=end_of_day(on),
-                context="Accounts payable exception resolution",
-            )
+            self.memory.retain(**record.memory())
         except Exception as err:  # the decision stands; learning can retry
             log.warning("retain failed for %s: %s", record.document_id, err)
             exc_case.memory_error = "Not learned yet: memory is unavailable"

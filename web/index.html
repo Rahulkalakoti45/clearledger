@@ -130,9 +130,10 @@
       <button class="modal-x" aria-label="Close">×</button>
       <h2 id="co-title">Use your company's data</h2>
       <div id="co-allowed">
-        <p id="co-first">Three lists in one Excel file: your <b>vendors</b>, your <b>orders</b> and, if you have them, your <b>contracts</b>. CSV files work too.</p>
+        <p id="co-first">Lists in one Excel file: your <b>vendors</b>, your <b>orders</b> and, if you have them, your <b>contracts</b>. CSV files work too.</p>
+        <p><b>Test it first:</b> add the bills you have already dealt with and what you decided. You get a report on what the agent would have done. <button type="button" class="linklike example-report">See an example report</button></p>
         <p id="co-again">Drop a newer file to add orders, vendors or contracts. Your bills and everything the agent learned stay.</p>
-        <p><a href="/api/company/template.xlsx" download>Download the example file</a> and replace its rows with yours.</p>
+        <p><a href="/api/company/template.xlsx" download>Download the example file</a> and replace its rows with yours. No past bills? Delete that sheet.</p>
         <label class="drop" id="co-drop">
           <input type="file" id="co-file" accept=".xlsx,.csv" multiple hidden />
           <b>Drop your Excel or CSV files here</b><span class="muted">or click to choose</span>
@@ -144,8 +145,16 @@
       <div id="co-shared">
         <p>Everyone who visits this demo sees the same desk, so real company data can't be loaded here.</p>
         <p>Run ClearLedger on your own computer, or on a site with sign-in, and this window takes your vendors, orders and contracts from Excel.</p>
+        <p>It can also test itself on bills you have already dealt with. <button type="button" class="linklike example-report">See an example report</button></p>
         <p><a href="/api/company/template.xlsx" download>See the example file</a></p>
       </div>
+    </div>
+  </div>
+  <div id="past" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="past-title">
+    <div class="modal-card wide">
+      <button class="modal-x" aria-label="Close">×</button>
+      <div id="past-report"></div>
+      <p class="up-error hidden" id="past-error" role="alert"></p>
     </div>
   </div>
   <div id="story" class="story hidden" role="dialog" aria-live="polite">
@@ -178,6 +187,7 @@
   <script src="/static/workbench/upload.js"></script>
   <script src="/static/workbench/scan.js"></script>
   <script src="/static/workbench/company.js"></script>
+  <script src="/static/workbench/past.js"></script>
   <script src="/static/workbench/dossier.js"></script>
   <script src="/static/workbench/story.js"></script>
   <script src="/static/workbench/main.js"></script>

@@ -27,6 +27,7 @@
 | `llm/other_layouts.py` | Item rows and totals from bills in other layouts, checked by arithmetic |
 | `data/tables.py` | Rows out of an Excel or CSV file; Excel is opened in the limited process |
 | `data/company.py` | A company's vendors, orders and contracts, checked row by row |
+| `data/past_bills.py`, `eval/past_bills.py` | A company's past bills and decisions, and what the agent would have done with them |
 | `agent/compare.py` | The same problem judged without memory, and by copying the past |
 | `agent/service.py` | `ApAgent`: process an invoice, resolve (learn), learn contracts, ask |
 | `agent/immunity.py`, `agent/fraud.py` | Warning signs, antibodies, and healing the memory after a reported fraud |

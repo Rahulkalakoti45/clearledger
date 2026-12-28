@@ -123,6 +123,7 @@ to fill in.
 | Vendors | Vendor, GSTIN | State |
 | Orders | Order number, Vendor, Order date, Item, Quantity, Rate, GST % | HSN, Received quantity |
 | Contracts (optional) | Vendor, From date, Item, Agreed rate | Delivery included |
+| Past bills (optional) | Bill number, Vendor, Bill date, Item, Quantity, Rate, Decision | Order number, GST %, Delivery charge, GSTIN on bill, Reason, Decided by |
 
 * Other common headings work too (Supplier, PO No, Qty). Dates are read day first.
 * Nothing loads until every row is right; each mistake is named with its row.
@@ -134,6 +135,29 @@ to fill in.
 * **The shared public demo refuses company data**, since every visitor sees the same desk.
 * This is for trying it out: lists and bills are kept while the program runs, not saved. With
   Hindsight on, decisions (vendor, amount, reason) are sent there; with Groq on, bill text is too.
+
+### Test it on bills you have already dealt with
+
+Add a sheet of **past bills** with what your team decided (paid, held, disputed or blocked). Before
+anything else happens you get a report of what the agent would have done, starting with an empty
+memory and only suggesting:
+
+* how many problems it would have solved alone, and how often it gave the same answer as your team
+* bills that were paid although a check says too much was asked, such as one listed as paid twice
+* what it could not see: bills your team stopped for a reason that is not on the bill
+
+The test runs on your computer, on the offline memory, and changes nothing. If you then choose
+**Start work with this experience**, those decisions are stored in memory (Hindsight, if it is on) and
+the agent begins with them. **More > Use my company's data > See an example report** shows it with made-up bills, also
+on the public demo.
+
+* What people decided is not taken for the truth: the report says "same answer", never "correct".
+* With fewer than 20 problems it says that this is too few to judge.
+* Bills without an order number work, but their quantity cannot be checked.
+* A bill with several problems and one "no" is left out, because the "no" may be about either.
+* Up to 2,000 bills at a time. Decisions count from the bill's date.
+
+Code: [past_bills.py](src/clearledger/eval/past_bills.py).
 
 ### Vendor dossier: the memory, made visible
 
@@ -251,7 +275,7 @@ data model is ready for them); the demo workbench is single-tenant.
 
 ```bash
 pip install -e ".[dev]"
-make test                      # 287 tests, offline (9 need Tesseract)
+make test                      # 316 tests, offline (9 need Tesseract)
 make eval                      # 90-day replay with the offline memory double
 ```
 

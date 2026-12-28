@@ -10,9 +10,7 @@ from clearledger.agent.immunity import Signal
 from clearledger.agent.policy import Decision
 from clearledger.agent.precedents import Precedent
 from clearledger.domain.models import ApException, Invoice, Resolution, Vendor
-from clearledger.memory.records import ResolutionRecord
-
-AGENT_NAME = "ClearLedger agent"
+from clearledger.memory.records import AGENT_NAME, ResolutionRecord
 
 
 class CaseStatus(StrEnum):

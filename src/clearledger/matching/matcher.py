@@ -72,7 +72,11 @@ def _check_price(invoice: Invoice, books: Books) -> ApException | None:
         f"Billed {variance}% above {source} prices (worst: {worst_sku})",
         variance_pct=variance,
         amount_at_risk=round(over, 2),
-        details={"contract_version": contract.version if contract else 0, "worst_sku": worst_sku},
+        details={
+            "contract_version": contract.version if contract else 0,
+            "worst_sku": worst_sku,
+            "worst_pct": round(worst_pct, 2),
+        },
     )
 
 

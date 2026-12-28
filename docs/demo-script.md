@@ -48,7 +48,7 @@ same file again: blocked as a duplicate.
 
 ## 2:50 Proof (30 s)
 Show the replay panel or README table: 90 days, 114 exceptions. Stateless 4%. Naive
-memory 65% with ₹27,849 wrongly approved. ClearLedger 65% with zero errors and 14 clerk
+memory 65% with ₹27,849 wrongly approved. ClearLedger 63% with zero errors and 14 clerk
 hours saved per 90 days for 8 vendors.
 
 ## 3:10 Why it is feasible (15 s)

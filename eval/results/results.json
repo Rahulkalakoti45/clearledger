@@ -239,13 +239,13 @@
     "memory_backend": "local",
     "invoices": 182,
     "exceptions": 114,
-    "auto_resolved": 74,
-    "auto_correct": 74,
+    "auto_resolved": 72,
+    "auto_correct": 72,
     "wrong_auto_approvals": 0,
     "wrong_approved_rupees": 0.0,
-    "escalations": 40,
-    "escalations_with_right_suggestion": 30,
-    "clerk_minutes": 517.0,
+    "escalations": 42,
+    "escalations_with_right_suggestion": 32,
+    "clerk_minutes": 540.0,
     "baseline_minutes": 1368.0,
     "weeks": [
       {
@@ -293,9 +293,9 @@
       {
         "week": 7,
         "exceptions": 8,
-        "auto": 6,
-        "auto_correct": 6,
-        "automation_rate": 0.75
+        "auto": 5,
+        "auto_correct": 5,
+        "automation_rate": 0.625
       },
       {
         "week": 8,
@@ -328,9 +328,9 @@
       {
         "week": 12,
         "exceptions": 10,
-        "auto": 9,
-        "auto_correct": 9,
-        "automation_rate": 0.9
+        "auto": 8,
+        "auto_correct": 8,
+        "automation_rate": 0.8
       },
       {
         "week": 13,
@@ -341,8 +341,8 @@
       }
     ],
     "mistakes": [],
-    "automation_rate": 0.6491228070175439,
+    "automation_rate": 0.631578947368421,
     "auto_accuracy": 1.0,
-    "hours_saved": 14.183333333333334
+    "hours_saved": 13.8
   }
 ]

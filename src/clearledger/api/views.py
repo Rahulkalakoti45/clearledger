@@ -62,6 +62,7 @@ def exception_view(case: CaseFile, exc_case: ExceptionCase) -> dict:
                 "invoice_number": p.record.invoice_number,
                 "decided_on": p.record.decided_on.isoformat(),
                 "decided_by": p.record.decided_by,
+                "by_agent": p.record.by_agent,
                 "resolution": p.record.resolution.value,
                 "variance_pct": p.record.variance_pct,
                 "note": p.record.note,

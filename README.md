@@ -23,23 +23,25 @@ to wake up) · watch the [60-second story](https://clearledger-5nrg.onrender.com
 |---|---|---|---|---|
 | **Stateless** (no memory) | 4% (duplicates only) | 100% | 0 | 0 |
 | **Naive memory** (copies past decisions) | 65% | 83.8% | **12** | **27,849** |
-| **ClearLedger** (Hindsight + guardrails) | **65%** | **100%** | **0** | **0** |
+| **ClearLedger** (Hindsight + guardrails) | **63%** | **100%** | **0** | **0** |
 
-The naive agent gets the same automation but is caught out twice:
+The naive agent does two points more alone, but is caught out twice:
 
 1. **Contract change.** On day 55, Venkateswara's contract v2 includes freight. Naive
    memory keeps approving the freight line because "we always approved it". ClearLedger
    marks all 14 old approvals as **stale** (decided under v1) and escalates.
 2. **Price creep.** Kaveri Steel raises prices by about 0.5% per invoice. Naive memory
    approves the creep forever. ClearLedger flags **drift** once approved variances keep
-   rising, and escalates anything above the highest variance ever approved.
+   rising, and escalates anything above the highest variance a person ever approved.
 
-The results hold across random seeds (7, 11 and 23: 64-69% automation, 0 wrong decisions).
+The results hold across random seeds (7, 11 and 23: 63-68% automation, 0 wrong decisions).
 
 **Verified on Hindsight Cloud.** The ClearLedger run was repeated against live Hindsight
 (`api.hindsight.ai`, its own bank, 16 Dec 2026): 65% automation, 100% accuracy, 0 wrong
-approvals, with the weekly learning curve identical to the offline run in all 13 weeks and
-no recall failures. Results: [eval/results/hindsight/](eval/results/hindsight/). Reproduce:
+approvals, with the weekly learning curve identical to the offline run of that day in all 13
+weeks and no recall failures. Two rules were tightened afterwards (the agent's own decisions
+count half, and a fixed price limit), which costs two points offline; the live run has not been
+repeated since. Results: [eval/results/hindsight/](eval/results/hindsight/). Reproduce:
 
 ```bash
 CLEARLEDGER_BANK=clearledger-eval clearledger eval --memory hindsight --modes clearledger \
@@ -58,7 +60,7 @@ confirmed fraud) and links it to earlier ones. That text is for people: no decis
 | Agent | Round 1 got through | Round 2 got through |
 |---|---|---|
 | Copies the past | 19 of 28 | 18 of 28 |
-| ClearLedger, thefts never reported | 16 of 28 | 16 of 28 |
+| ClearLedger, thefts never reported | 16 of 28 | 15 of 28 |
 | **ClearLedger, thefts reported** | **2 of 28** | **0 of 28** |
 
 No false alarms on the 90 honest days (synthetic data, offline memory). Reproduce with
@@ -185,8 +187,10 @@ Details: [docs/architecture.md](docs/architecture.md) · How Hindsight is used:
 | Too little evidence | Escalate as `LOW_EVIDENCE`, with a suggestion |
 | Clerks decided similar cases differently | Escalate as `CONFLICTING_PRECEDENTS` |
 | Contract renewed since the precedents | Ignore them as `STALE_PRECEDENTS`; escalate |
-| Variance above anything ever approved | Escalate as `OUTSIDE_LEARNED_RANGE` |
+| Variance above anything a person approved | Escalate as `OUTSIDE_LEARNED_RANGE` |
 | Approved variances keep rising | Escalate as `DRIFT` (price creep) |
+| Price rises too slowly for that, helped by the agent's own approvals | Those count half and never raise the range |
+| An item more than 2% above its agreed price | Escalate as `ABOVE_PRICE_LIMIT`, whatever was approved before |
 | More than ₹25,000 at risk | Escalate as `ABOVE_LIMIT` |
 | Bill dated before a new contract, but received after it | Escalate as `BACKDATED`, with no suggestion |
 | Duplicate invoice number | Always `BLOCK` (hard rule, no memory needed) |
@@ -212,9 +216,9 @@ Details: [docs/architecture.md](docs/architecture.md) · How Hindsight is used:
 exception decided with Hindsight recall: about 5 s (about 30 s for the very first call
 while the bank warms up). A reply in Band is picked up and answered within a few seconds.
 
-**What it saves (measured in the replay).** Of 114 exceptions, 74 were resolved by the
-agent with zero wrong decisions, and 30 of the 40 it escalated came with the right
-suggestion. Clerk time on exceptions fell from 22.8 to 8.6 hours over 90 days for
+**What it saves (measured in the replay).** Of 114 exceptions, 72 were resolved by the
+agent with zero wrong decisions, and 32 of the 42 it escalated came with the right
+suggestion. Clerk time on exceptions fell from 22.8 to 9.0 hours over 90 days for
 8 vendors (a manual exception counted at 12 min, a glance at an agent decision at 30 s).
 
 **What it costs (measured).** The whole 90-day replay on Hindsight Cloud plus a smoke test
@@ -222,12 +226,12 @@ and live testing (about 130 exceptions) used **$0.45** of Hindsight credits: ret
 tokens ($0.20), recall 129.9K tokens ($0.10), 2 reflect calls and 1 playbook refresh
 ($0.15). That is about **$0.002 (₹0.20) of memory per exception**. Reading an invoice on
 Groq `openai/gpt-oss-120b` adds about $0.001 (well under 1,000 tokens at about $0.33 in /
-$0.71 out per million). **Well under ₹1 per invoice** in all, against roughly ₹25 of clerk
-time saved per exception (7.5 min on average at ₹200/hour).
+$0.71 out per million). **Well under ₹1 per invoice** in all, against roughly ₹24 of clerk
+time saved per exception (7.3 min on average at ₹200/hour).
 
 **At a mid-size company (illustrative).** 2,000 invoices a month with a typical 25%
-exception rate is 500 exceptions. At the replay's rate the agent handles about 325 of
-them, saving about 60 clerk hours a month (7.5 min per exception on average), for a few
+exception rate is 500 exceptions. At the replay's rate the agent handles about 315 of
+them, saving about 60 clerk hours a month (7.3 min per exception on average), for a few
 hundred rupees of AI and memory costs.
 
 **How a company would adopt it.**
@@ -249,7 +253,7 @@ data model is ready for them); the demo workbench is single-tenant.
 
 ```bash
 pip install -e ".[dev]"
-make test                      # 283 tests, offline (9 need Tesseract)
+make test                      # 287 tests, offline (9 need Tesseract)
 make eval                      # 90-day replay with the offline memory double
 ```
 

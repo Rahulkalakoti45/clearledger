@@ -2,6 +2,7 @@
 
 This is where "memory" becomes "judgement". A past decision counts for more when it is:
   * recent           - weight halves every `half_life_days`;
+  * a person's       - the agent's own decisions count less, so it cannot convince itself;
   * similar          - a 0.5% rounding difference says little about a 4% overcharge;
   * still valid      - a decision made under contract v1 is *stale* once v2 is in force.
 """
@@ -25,6 +26,7 @@ class AnalysisConfig:
     half_life_days: float = 45.0
     similarity_floor_pct: float = 0.5  # min width of the "similar variance" kernel
     similarity_relative: float = 0.25  # kernel width as a share of the current variance
+    agent_weight: float = 0.5  # what the agent decided alone, against a person's decision
     detect_stale: bool = True  # ablation switch: the "naive memory" baseline turns this off
     weight_by_similarity: bool = True  # ablation switch
     # A bigger overcharge than one already disputed is at least as disputable.
@@ -66,11 +68,18 @@ class PrecedentAnalysis:
         best = max(self.support, key=self.support.__getitem__)
         return best, self.support[best] / self.total_weight
 
-    def approved_variance_range(self) -> tuple[float, float] | None:
-        values = [
-            p.record.variance_pct for p in self.valid if p.record.resolution is Resolution.APPROVE
-        ]
-        return (min(values), max(values)) if values else None
+    @property
+    def most_approved_by_a_person(self) -> float:
+        """The highest variance a person accepted. The agent's own approvals must not raise it,
+        or it could follow a slowly rising price up one small step at a time."""
+        return max(
+            (
+                p.record.variance_pct
+                for p in self.valid
+                if p.record.resolution is Resolution.APPROVE and not p.record.by_agent
+            ),
+            default=0.0,
+        )
 
     def approved_variance_trend(self) -> list[float]:
         approved = sorted(
@@ -119,6 +128,8 @@ def analyze(
             precedent.weight = _recency(record.decided_on, today, config) * _similarity(
                 record, exception.variance_pct, config
             )
+            if record.by_agent:
+                precedent.weight *= config.agent_weight
             support[record.resolution] += precedent.weight
         analysis.precedents.append(precedent)
     analysis.precedents.sort(key=lambda p: (not p.stale, p.weight), reverse=True)

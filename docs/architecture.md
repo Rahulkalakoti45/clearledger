@@ -49,13 +49,15 @@ DUPLICATE                                  -> BLOCK (hard rule)
 no valid precedent                         -> escalate NOVEL
 evidence < 2.0                             -> escalate LOW_EVIDENCE
 leading share < 85%                        -> escalate CONFLICTING_PRECEDENTS
-APPROVE and variance > max approved + 0.35 -> escalate OUTSIDE_LEARNED_RANGE
+APPROVE and variance > max a person approved + 0.35 -> escalate OUTSIDE_LEARNED_RANGE
+APPROVE and an item > 2% above agreed price -> escalate ABOVE_PRICE_LIMIT
 APPROVE and approved variances rising      -> escalate DRIFT
 amount at risk > Rs 25,000                 -> escalate ABOVE_LIMIT
 otherwise                                  -> AUTO_RESOLVED (leading resolution), citing precedents
 ```
 
-Weight of a precedent = `0.5^(age_days/45) × similarity(variance)`. Precedents from an
+Weight of a precedent = `0.5^(age_days/45) × similarity(variance)`, halved for the
+agent's own decisions. Precedents from an
 older contract version get weight 0 and are shown struck through. The thresholds are in
 `PolicyConfig` and `AnalysisConfig`.
 

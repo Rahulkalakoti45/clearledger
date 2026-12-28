@@ -18,7 +18,7 @@ The surprising part was that memory can be dangerous. A "copy what we did before
 ClearLedger marks precedents from an old contract as stale, detects drift, and escalates
 anything above what a human ever approved.
 
-Result over 90 days, 114 exceptions: 65% resolved without a human, 100% accurate, 0 wrong
+Result over 90 days, 114 exceptions: 63% resolved without a human, 100% accurate, 0 wrong
 approvals, verified on Hindsight Cloud.
 
 Escalations land in a BAND room; the clerk replies there and the agent learns from it.
@@ -37,7 +37,7 @@ Built an accounts-payable agent that learns every invoice exception once, using 
 Hindsight memory.
 
 Naive memory: 12 wrong approvals (₹27,849) in 90 days.
-ClearLedger: 65% automated, 0 wrong. It knows when a precedent went stale.
+ClearLedger: 63% automated, 0 wrong. It knows when a precedent went stale.
 
 https://clearledger-5nrg.onrender.com
 github.com/Rahulkalakoti45/clearledger

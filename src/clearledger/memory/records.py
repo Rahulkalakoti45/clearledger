@@ -12,6 +12,8 @@ from datetime import date, datetime, time
 
 from clearledger.domain.models import Contract, ExceptionType, Resolution, Vendor
 
+AGENT_NAME = "ClearLedger agent"  # `decided_by` on what the agent decided alone
+
 
 def end_of_day(day: date) -> datetime:
     return datetime.combine(day, time(23, 59))
@@ -48,6 +50,10 @@ class ResolutionRecord:
     @property
     def document_id(self) -> str:
         return resolution_document_id(self.invoice_id, self.exception_type)
+
+    @property
+    def by_agent(self) -> bool:
+        return self.decided_by == AGENT_NAME
 
     def tags(self) -> list[str]:
         return [vendor_tag(self.vendor_id), exception_tag(self.exception_type)]

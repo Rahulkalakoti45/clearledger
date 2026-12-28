@@ -105,6 +105,7 @@ class ApAgent:
                 f"resolved, and why?",
                 tags=[vendor_tag(vendor.id), exception_tag(exc.type)],
                 as_of=as_of,
+                max_tokens=8192,  # room for old decisions too: people's set the approved range
             )
         except Exception as err:  # memory outage must not stop AP
             log.warning("recall failed, escalating: %s", err)

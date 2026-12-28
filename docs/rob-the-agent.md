@@ -46,10 +46,10 @@ Code: `agent/immunity.py`, `agent/fraud.py`, `simulation/heist.py`, `eval/redtea
 | Agent | Round 1 got through | Stolen | Round 2 got through | Stolen |
 |---|---|---|---|---|
 | Copies the past | 19 of 28 | ₹2,91,381 | 18 of 28 | ₹2,88,672 |
-| ClearLedger, thefts never reported | 16 of 28 | ₹2,73,330 | 16 of 28 | ₹2,73,330 |
+| ClearLedger, thefts never reported | 16 of 28 | ₹2,73,330 | 15 of 28 | ₹2,70,000 |
 | **ClearLedger, thefts reported** | **2 of 28** | **₹21,330** | **0 of 28** | **₹0** |
 
-Automation on the honest 90 days stays at 64.9% with every antibody armed. The 2-then-0 pattern
+Automation on the honest 90 days stays at 63.2% with every antibody armed. The 2-then-0 pattern
 and zero false alarms also held on five other random seeds (1, 2, 3, 11, 42).
 
 ## Questions judges will ask

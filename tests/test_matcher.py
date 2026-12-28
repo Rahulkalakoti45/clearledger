@@ -22,6 +22,17 @@ def test_price_above_contract_is_flagged_with_variance_and_rupees():
     assert exc.amount_at_risk == pytest.approx(100.0)
 
 
+def test_a_big_rise_on_one_item_is_not_hidden_by_the_rest_of_the_bill():
+    bill = make_invoice()
+    [line] = bill.lines
+    line = line.model_copy(update={"unit_price": 40.2})  # 0.5%, on 100 units
+    raised = line.model_copy(update={"qty": 1.0, "unit_price": 44.0})
+    bill = bill.model_copy(update={"lines": [line, raised]})
+    exc = match_invoice(bill, make_books(received=1_000))[0]
+    assert exc.type is ExceptionType.PRICE_VARIANCE and exc.variance_pct < 1
+    assert exc.details["worst_pct"] == pytest.approx(10.0)
+
+
 def test_price_noise_below_tolerance_is_ignored():
     assert match_invoice(make_invoice(price=40.01), make_books()) == []
 

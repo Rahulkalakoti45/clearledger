@@ -20,8 +20,13 @@ MODES: dict[str, Mode] = {
     "stateless": Mode("stateless", AnalysisConfig(), PolicyConfig(), uses_memory=False),
     "naive-memory": Mode(
         "naive-memory",
-        AnalysisConfig(detect_stale=False, weight_by_similarity=False),
-        PolicyConfig(detect_drift=False, range_tolerance_pct=1e9, max_amount_at_risk=1e12),
+        AnalysisConfig(detect_stale=False, weight_by_similarity=False, agent_weight=1.0),
+        PolicyConfig(
+            detect_drift=False,
+            range_tolerance_pct=1e9,
+            max_price_rise_pct=1e9,
+            max_amount_at_risk=1e12,
+        ),
     ),
     "clearledger": Mode("clearledger", AnalysisConfig(), PolicyConfig()),
 }

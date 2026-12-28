@@ -34,7 +34,7 @@ refreshed from the latest decisions whenever it is opened.
 ## Why naive memory is dangerous
 
 The interesting failures came from memory itself. I built a "naive memory" agent that simply
-copies past decisions. On a 90-day replay it automates as much as ClearLedger (65%) but makes
+copies past decisions. On a 90-day replay it automates 65%, against 63% for ClearLedger, but makes
 **12 wrong approvals worth ₹27,849**:
 
 - **Contract change.** On day 55 a vendor's new contract makes freight their responsibility.
@@ -53,7 +53,7 @@ everything, but know when the past stops applying.*
 |---|---|---|---|
 | Stateless | 4% | 100% | 0 |
 | Naive memory | 65% | 83.8% | 12 (₹27,849) |
-| **ClearLedger** | **65%** | **100%** | **0** |
+| **ClearLedger** | **63%** | **100%** | **0** |
 
 Weekly automation climbs from 0% in week 1 to 100% in the final weeks. The full replay was
 re-run on **Hindsight Cloud** with identical results, and CI re-runs it on every push and fails

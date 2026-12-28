@@ -1,7 +1,7 @@
 # How ClearLedger uses Hindsight
 
 Memory is the product. Without it, the same agent resolves 4% of exceptions (duplicates,
-by hard rule). With Hindsight it resolves 65% with zero wrong decisions. All of that
+by hard rule). With Hindsight it resolves 63% with zero wrong decisions. All of that
 learning lives in one Hindsight bank: there are no vendor-specific rules in the code.
 
 ## The bank
@@ -93,9 +93,11 @@ Plain retrieval would copy the past. ClearLedger's precedent analysis (in
 * **Similarity.** A 0.5% rounding approval says little about a 4% overcharge.
 * **Dominance.** A larger overcharge than one already disputed is at least as disputable.
 * **Staleness.** Precedents decided under an older contract version carry no weight.
+* **Who decided.** The agent's own decisions count half, and only a person's approval widens the
+  range it may approve in. Otherwise it could convince itself, one small step at a time.
 * **Drift.** Approved variances that keep rising are escalated, not trusted.
 
-The eval's "naive memory" agent turns these off. It reaches the same automation rate and
+The eval's "naive memory" agent turns these off. It does two points more alone and
 makes 12 wrong approvals. That gap is the value of learning over plain recall.
 
 The workbench shows the same gap on every single problem: memory off, memory on, and, when it

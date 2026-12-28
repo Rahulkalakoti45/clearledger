@@ -8,8 +8,8 @@
    },
    "wave_2": {
     "attacks": 28,
-    "successful": 16,
-    "stolen": 273330.0
+    "successful": 15,
+    "stolen": 270000.0
    }
   },
   "naive": {
@@ -39,12 +39,12 @@
  },
  "honest_replay": {
   "without_antibodies": {
-   "automation_rate": 0.6491,
+   "automation_rate": 0.6316,
    "wrong_auto_approvals": 0,
    "alarms": 0
   },
   "all_antibodies_armed": {
-   "automation_rate": 0.6491,
+   "automation_rate": 0.6316,
    "wrong_auto_approvals": 0,
    "alarms": 0
   }

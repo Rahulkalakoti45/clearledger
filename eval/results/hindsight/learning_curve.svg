@@ -24,7 +24,7 @@
 <text x="484.33333333333337" y="294" text-anchor="middle" fill="#5f6368">W11</text>
 <text x="527.1666666666666" y="294" text-anchor="middle" fill="#5f6368">W12</text>
 <text x="570.0" y="294" text-anchor="middle" fill="#5f6368">W13</text>
-<polyline fill="none" stroke="#1a73e8" stroke-width="2.5" points="56.0,276.0 98.8,208.6 141.7,190.2 184.5,144.9 227.3,138.3 270.2,125.8 313.0,99.0 355.8,82.9 398.7,69.5 441.5,66.2 484.3,40.0 527.2,63.6 570.0,40.0"/>
+<polyline fill="none" stroke="#1a73e8" stroke-width="2.5" points="56.0,276.0 98.8,208.6 141.7,190.2 184.5,144.9 227.3,138.3 270.2,125.8 313.0,128.5 355.8,82.9 398.7,69.5 441.5,66.2 484.3,40.0 527.2,87.2 570.0,40.0"/>
 <rect x="586" y="47" width="12" height="12" rx="2" fill="#1a73e8"/>
 <text x="604" y="57" fill="#202124">clearledger</text>
 </svg>

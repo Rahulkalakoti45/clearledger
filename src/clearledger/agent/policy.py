@@ -8,6 +8,7 @@ only clears the invoice for the normal payment-release approval.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from enum import StrEnum
 
@@ -26,6 +27,7 @@ class PolicyConfig:
     min_agreement: float = 0.85  # share of weight behind the leading resolution
     max_amount_at_risk: float = 25_000.0  # rupees; above this a human always decides
     range_tolerance_pct: float = 0.35  # how far past the approved range is still "seen before"
+    max_price_rise_pct: float = 2.0  # above the agreed price of any item, a human always decides
     detect_drift: bool = True  # ablation switch
 
 
@@ -78,17 +80,9 @@ def decide(exception: ApException, analysis: PrecedentAnalysis, config: PolicyCo
         flags.append("CONFLICTING_PRECEDENTS")
         escalate = True
     if leading is Resolution.APPROVE:
-        approved = analysis.approved_variance_range()
-        if approved and exception.variance_pct > approved[1] + config.range_tolerance_pct:
-            reasons.append(
-                f"Variance {exception.variance_pct:.2f}% is above anything approved before "
-                f"(max {approved[1]:.2f}%)."
-            )
-            flags.append("OUTSIDE_LEARNED_RANGE")
-            escalate = True
-        if config.detect_drift and _is_drifting(analysis, exception):
-            reasons.append("Approved variances for this vendor keep rising: possible price creep.")
-            flags.append("DRIFT")
+        for flag, reason in _against_approving(exception, analysis, config):
+            flags.append(flag)
+            reasons.append(reason)
             escalate = True
     if exception.amount_at_risk > config.max_amount_at_risk:
         reasons.append(
@@ -110,6 +104,35 @@ def _what_the_past_says(analysis: PrecedentAnalysis, leading: Resolution) -> str
     if len(counted) == 1:
         return f"One similar past decision says {leading.value.lower()}."
     return f"{agreeing} of {len(counted)} similar past decisions say {leading.value.lower()}."
+
+
+def _against_approving(
+    exception: ApException, analysis: PrecedentAnalysis, config: PolicyConfig
+) -> Iterator[tuple[str, str]]:
+    """Why this charge may not be approved alone, although similar ones were approved."""
+    highest = analysis.most_approved_by_a_person
+    if exception.variance_pct > highest + config.range_tolerance_pct:
+        yield (
+            "OUTSIDE_LEARNED_RANGE",
+            f"Variance {exception.variance_pct:.2f}% is above anything a person approved "
+            f"before (max {highest:.2f}%).",
+        )
+    rise = _price_rise(exception)
+    if rise > config.max_price_rise_pct:
+        yield (
+            "ABOVE_PRICE_LIMIT",
+            f"An item costs {rise:.2f}% more than agreed. Above "
+            f"{config.max_price_rise_pct:g}% a person always decides.",
+        )
+    if config.detect_drift and _is_drifting(analysis, exception):
+        yield "DRIFT", "Approved variances for this vendor keep rising: possible price creep."
+
+
+def _price_rise(exception: ApException) -> float:
+    """How far the worst item is above its agreed price; on a big bill the average hides it."""
+    if exception.type is not ExceptionType.PRICE_VARIANCE:
+        return 0.0
+    return float(exception.details.get("worst_pct", exception.variance_pct))
 
 
 def _is_drifting(analysis: PrecedentAnalysis, exception: ApException) -> bool:

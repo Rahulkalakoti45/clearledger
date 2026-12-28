@@ -93,7 +93,8 @@ function compareHtml(e) {
     : alone(on) ? `${ALONE[on.recommended]} alone, from ${decisions(live)}.`
     : on.flags.includes("BACKDATED") ? "Asks a person. It is dated before the new contract, but came after it."
     : on.flags.includes("DRIFT") ? "Asks a person. This price keeps rising, bill after bill."
-    : on.flags.includes("OUTSIDE_LEARNED_RANGE") ? "Asks a person. This is more than was ever approved."
+    : on.flags.includes("OUTSIDE_LEARNED_RANGE") ? "Asks a person. This is more than a person ever approved."
+    : on.flags.includes("ABOVE_PRICE_LIMIT") ? "Asks a person. The price is too far above what was agreed."
     : on.recommended ? `Asks a person, and suggests: ${on.recommended.toLowerCase()}.`
     : stale ? `Asks a person. It knows ${decisions(stale)} no longer count${stale > 1 ? "" : "s"}.`
     : "Asks a person too. Nothing like this is in memory yet, so the answer teaches it.";
@@ -130,10 +131,10 @@ function evidenceHtml(e) {
 }
 
 function precedentTable(precedents) {
-  return `<table class="prec"><thead><tr><th>Date</th><th>Decided by</th><th>Outcome</th><th class="num">Difference</th><th>How much it counts</th></tr></thead><tbody>${precedents.map((p) => `
-    <tr class="${p.stale ? "stale" : ""}" title="${esc(p.note)}"><td>${p.decided_on}</td><td>${esc(p.decided_by)}</td><td>${p.resolution.toLowerCase()}</td>
+  return `<div class="scroll"><table class="prec"><thead><tr><th>Date</th><th>Decided by</th><th>Outcome</th><th class="num">Difference</th><th>How much it counts</th></tr></thead><tbody>${precedents.map((p) => `
+    <tr class="${p.stale ? "stale" : ""}" title="${esc(p.note)}"><td>${p.decided_on}</td><td>${esc(p.decided_by)}${p.by_agent ? `<div class="muted">counts half</div>` : ""}</td><td>${p.resolution.toLowerCase()}</td>
       <td class="num">${p.variance_pct.toFixed(2)}%</td>
-      <td class="why">${p.stale ? "old contract" : `<span class="wbar" data-css="width:${Math.max(4, p.weight * 70)}px"></span> ${p.weight.toFixed(2)}`}</td></tr>`).join("")}</tbody></table>`;
+      <td class="why">${p.stale ? "old contract" : `<span class="wbar" data-css="width:${Math.max(4, p.weight * 70)}px"></span> ${p.weight.toFixed(2)}`}</td></tr>`).join("")}</tbody></table></div>`;
 }
 
 function linesHtml(c) {

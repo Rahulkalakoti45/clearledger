@@ -101,6 +101,43 @@ def test_rising_approved_prices_trigger_drift_guard():
     assert exc.decision.outcome is Outcome.ESCALATED
 
 
+def test_a_very_slow_price_rise_cannot_climb_on_the_agents_own_approvals():
+    """+0.05 points a bill is too slow for the drift guard. A person's approval sets the ceiling."""
+    agent = ApAgent(LocalMemory(), make_books(received=100_000))
+    teach(agent, 3, Resolution.APPROVE, price=40.20, freight=0)  # 0.5%
+    alone = []
+    for i in range(30):
+        price = round(40.20 + 0.02 * i, 2)
+        on = TODAY + timedelta(days=4 + i)
+        [exc] = agent.process(make_invoice(number=f"SLOW-{i}", price=price, on=on)).exceptions
+        if exc.decision.outcome is Outcome.ESCALATED:
+            assert "OUTSIDE_LEARNED_RANGE" in exc.decision.flags
+            break
+        alone.append(exc.exception.variance_pct)
+    assert alone and max(alone) <= 0.5 + agent.policy.range_tolerance_pct
+
+
+def test_the_agents_own_decisions_count_less_than_a_persons():
+    agent = ApAgent(LocalMemory(), make_books(received=10_000))
+    teach(agent, 3, Resolution.APPROVE)
+    on = TODAY + timedelta(days=3)
+    agent.process(make_invoice(number="ALONE", freight=80, on=on))
+    [exc] = agent.process(make_invoice(number="NEXT", freight=80, on=on)).exceptions
+    [own] = [p for p in exc.precedents if p.record.by_agent]
+    assert own.weight == agent.analysis.agent_weight  # same day, same charge
+    assert own.weight < min(p.weight for p in exc.precedents if not p.record.by_agent)
+
+
+def test_far_above_the_agreed_price_a_person_decides_whatever_was_approved_before():
+    agent = ApAgent(LocalMemory(), make_books(received=10_000))
+    teach(agent, 4, Resolution.APPROVE, price=41.2, freight=0)  # 3%, approved every time
+    on = TODAY + timedelta(days=5)
+    [exc] = agent.process(make_invoice(number="NEXT", price=41.2, on=on)).exceptions
+    assert exc.decision.outcome is Outcome.ESCALATED
+    assert exc.decision.flags == ["ABOVE_PRICE_LIMIT"]
+    assert exc.decision.recommended is Resolution.APPROVE  # still a suggestion
+
+
 def test_conflicting_precedents_are_escalated():
     agent = ApAgent(LocalMemory(), make_books(received=10_000))
     teach(agent, 2, Resolution.APPROVE)

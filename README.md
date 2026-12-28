@@ -37,11 +37,9 @@ The naive agent does two points more alone, but is caught out twice:
 The results hold across random seeds (7, 11 and 23: 63-68% automation, 0 wrong decisions).
 
 **Verified on Hindsight Cloud.** The ClearLedger run was repeated against live Hindsight
-(`api.hindsight.ai`, its own bank, 16 Dec 2026): 65% automation, 100% accuracy, 0 wrong
-approvals, with the weekly learning curve identical to the offline run of that day in all 13
-weeks and no recall failures. Two rules were tightened afterwards (the agent's own decisions
-count half, and a fixed price limit), which costs two points offline; the live run has not been
-repeated since. Results: [eval/results/hindsight/](eval/results/hindsight/). Reproduce:
+(`api.hindsight.ai`, a test bank, 28 Dec 2026): 63% automation, 100% accuracy, 0 wrong
+approvals. All 114 decisions were the same as in the offline run, and no recall failed or missed
+a past decision. Results: [eval/results/hindsight/](eval/results/hindsight/). Reproduce:
 
 ```bash
 CLEARLEDGER_BANK=clearledger-eval clearledger eval --memory hindsight --modes clearledger \
